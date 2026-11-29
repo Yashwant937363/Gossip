@@ -20,7 +20,6 @@ import {
 } from "@gossip/shared";
 import { JWTPayload } from "../types/auth.types.js";
 import { saveMessageTranslations } from "../repository/chat.repository.js";
-import { findUserById } from "../repository/user.repository.js";
 
 export const handleChatbot = async (
   req: Request<{}, {}, ChatbotInput>,
@@ -87,8 +86,11 @@ export const handleTranslate = async (
     const result = await translateMessages({ messages, to });
 
     if (result?.messages && result.messages.length > 0) {
-      const user = await findUserById(res.locals.id);
-      await saveMessageTranslations(result.language, result.messages, user.uid);
+      await saveMessageTranslations(
+        result.language,
+        result.messages,
+        res.locals.uid,
+      );
     }
 
     return res.status(200).json(result);

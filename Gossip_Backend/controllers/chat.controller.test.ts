@@ -17,11 +17,7 @@ describe("getFriends", () => {
     UsersStore.clear();
   });
 
-  it("returns friend list with online status without querying chat history", async () => {
-    vi.mocked(userRepo.findUserById).mockResolvedValue({
-      id: "mongo-u1",
-      uid: "u1000",
-    } as any);
+  it("returns friend list with online status without querying chat history or user DB", async () => {
     vi.mocked(friendRepo.getFriendUids).mockResolvedValue(["u2000"]);
     vi.mocked(userRepo.findUsersByUids).mockResolvedValue([
       { uid: "u2000", username: "Bob", profile: "" },
@@ -30,11 +26,12 @@ describe("getFriends", () => {
     const req = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } } as any;
     const json = vi.fn();
     const status = vi.fn().mockReturnValue({ json });
-    const res = { locals: { id: "mongo-u1" }, status } as any;
+    const res = { locals: { id: "mongo-u1", uid: "u1000" }, status } as any;
     const next = vi.fn();
 
     await getFriends(req, res, next);
 
+    expect(userRepo.findUserById).not.toHaveBeenCalled();
     expect(chatRepo.getUserChatHistory).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith(200);
     expect(json).toHaveBeenCalledWith({
@@ -93,7 +90,7 @@ describe("getChats auto-translation", () => {
     const req = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } } as any;
     const json = vi.fn();
     const status = vi.fn().mockReturnValue({ json });
-    const res = { locals: { id: "mongo-u1" }, status } as any;
+    const res = { locals: { id: "mongo-u1", uid: "u1000" }, status } as any;
     const next = vi.fn();
 
     await getChats(req, res, next);
@@ -145,7 +142,7 @@ describe("getChats auto-translation", () => {
     const req = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } } as any;
     const json = vi.fn();
     const status = vi.fn().mockReturnValue({ json });
-    const res = { locals: { id: "mongo-u1" }, status } as any;
+    const res = { locals: { id: "mongo-u1", uid: "u1000" }, status } as any;
     const next = vi.fn();
 
     await getChats(req, res, next);
@@ -212,7 +209,7 @@ describe("getOlderMessages", () => {
     } as any;
     const json = vi.fn();
     const status = vi.fn().mockReturnValue({ json });
-    const res = { locals: { id: "mongo-u1" }, status } as any;
+    const res = { locals: { id: "mongo-u1", uid: "u1000" }, status } as any;
     const next = vi.fn();
 
     await getOlderMessages(req, res, next);

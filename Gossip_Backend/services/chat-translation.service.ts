@@ -1,7 +1,25 @@
 import type { IChat, UserSettings } from "@gossip/shared";
 import type { Logger } from "pino";
 import { saveMessageTranslations } from "../repository/chat.repository.js";
+import { findUserById } from "../repository/user.repository.js";
+import { UsersStore } from "../store/sessionStore.js";
 import { translateMessages } from "./groq.service.js";
+
+/**
+ * Returns user settings from the in-memory socket session store when available,
+ * falling back to MongoDB only if no active socket session is present.
+ */
+export async function resolveUserSettings(
+  userId: string,
+  uid: string,
+): Promise<Partial<UserSettings> | undefined> {
+  const session = UsersStore.getUser(uid);
+  if (session?.settings) {
+    return session.settings;
+  }
+  const user = await findUserById(userId);
+  return user.settings;
+}
 
 /**
  * Translates untranslated incoming text messages when `alwaysTranslate` is enabled,

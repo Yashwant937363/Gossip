@@ -13,12 +13,13 @@ const authUser = (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ message: "unauthorized" });
     }
 
-    const { id } = verifyToken<JWTPayload>(token);
-    if (!id) {
+    const { id, uid } = verifyToken<JWTPayload>(token);
+    if (!id || !uid) {
       req.log.warn("Unauthorized access attempt: Invalid token payload");
       return res.status(401).json({ message: "unauthorized" });
     }
     res.locals.id = id;
+    res.locals.uid = uid;
     next();
   } catch (e) {
     req.log.warn({ err: e }, "Unauthorized access attempt: Invalid token");

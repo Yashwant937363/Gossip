@@ -70,7 +70,10 @@ export const signupUser = async (
       password: password,
       uid: nanoid(5),
     });
-    const authtoken = generateToken<JWTPayload>({ id: newUser.id });
+    const authtoken = generateToken<JWTPayload>({
+      id: newUser.id,
+      uid: newUser.uid,
+    });
     req.log.info({ id: newUser.id }, "User Created Successfully");
     res.status(201).json({ authtoken: authtoken, uid: newUser.uid });
   } catch (error) {
@@ -96,7 +99,10 @@ export const signinUser = async (
       throw new InvalidCredentialsError();
     }
 
-    const authtoken = generateToken<JWTPayload>({ id: user.id });
+    const authtoken = generateToken<JWTPayload>({
+      id: user.id,
+      uid: user.uid,
+    });
     req.log.info({ id: user.id }, "Login Successful");
     res.status(200).json({
       authtoken,

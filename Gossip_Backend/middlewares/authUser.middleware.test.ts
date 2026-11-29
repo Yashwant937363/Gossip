@@ -14,7 +14,7 @@ import * as jwtService from "../services/jwt.service.js";
 import { JsonWebTokenError } from "jsonwebtoken";
 
 describe("authUser", () => {
-  const payload = { id: "some-id" };
+  const payload = { id: "some-id", uid: "u1000" };
   let req: any, res: any, next: any;
   const mockVerifyToken = vi.spyOn(jwtService, "verifyToken");
   beforeEach(() => {
@@ -41,6 +41,7 @@ describe("authUser", () => {
 
     expect(mockVerifyToken).toHaveBeenCalledWith("user-token");
     expect(res.locals.id).toBe(payload.id);
+    expect(res.locals.uid).toBe(payload.uid);
     expect(next).toHaveBeenCalledExactlyOnceWith();
     expect(res.status).not.toHaveBeenCalled();
     expect(res.json).not.toHaveBeenCalled();

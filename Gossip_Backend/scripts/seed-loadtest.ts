@@ -218,7 +218,10 @@ async function seed(): Promise<void> {
 
       const inserted = await User.insertMany(userBatch, { ordered: false });
       for (const doc of inserted) {
-        const token = generateToken<JWTPayload>({ id: doc._id.toString() });
+        const token = generateToken<JWTPayload>({
+          id: doc._id.toString(),
+          uid: doc.uid,
+        });
         exportedUsers.push({
           uid: doc.uid,
           username: doc.username,

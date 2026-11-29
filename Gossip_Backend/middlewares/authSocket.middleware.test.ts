@@ -30,6 +30,7 @@ describe("authSocket", () => {
 
   const jwtPayload: JWTPayload = {
     id: "some-id",
+    uid: "abcde",
   };
 
   // Spies

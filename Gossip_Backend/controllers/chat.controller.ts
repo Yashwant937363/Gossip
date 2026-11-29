@@ -10,7 +10,6 @@ import {
   UploadChatImageResponse,
 } from "@gossip/shared";
 import {
-  findUserById,
   findUsersByUids,
 } from "../repository/user.repository.js";
 import { getFriendUids } from "../repository/friend.repository.js";
@@ -18,7 +17,10 @@ import {
   getOlderChatsBetweenUsers,
   getUserChatHistory,
 } from "../repository/chat.repository.js";
-import { autoTranslateMessagesIfNeeded } from "../services/chat-translation.service.js";
+import {
+  autoTranslateMessagesIfNeeded,
+  resolveUserSettings,
+} from "../services/chat-translation.service.js";
 import { JWTPayload } from "../types/auth.types.js";
 import { measureExecutionTime } from "../utils/mesure-execution-time.js";
 
@@ -28,13 +30,7 @@ export const getFriends = async (
   next: NextFunction,
 ) => {
   try {
-    const user = await measureExecutionTime(
-      "findUserById",
-      () => findUserById(res.locals.id),
-      req,
-    );
-
-    const uid = user.uid;
+    const uid = res.locals.uid;
     const friendUids = await measureExecutionTime(
       "getFriendsUids",
       () => getFriendUids(uid),
@@ -92,7 +88,7 @@ export const getFriends = async (
       };
     });
 
-    req.log.info({ id: user.id }, "Friends Fetch Successful");
+    req.log.info({ id: res.locals.id }, "Friends Fetch Successful");
     res.status(200).json({ friends: newFriends });
   } catch (error) {
     next(error);
@@ -105,13 +101,7 @@ export const getChats = async (
   next: NextFunction,
 ) => {
   try {
-    const user = await measureExecutionTime(
-      "findUserById",
-      () => findUserById(res.locals.id),
-      req,
-    );
-
-    const uid = user.uid;
+    const uid = res.locals.uid;
     const chats = await measureExecutionTime(
       "getUserChatHistory",
       () => getUserChatHistory(uid),
@@ -121,9 +111,14 @@ export const getChats = async (
     const allChats = Object.values(chats).flatMap(
       (bucket) => bucket.messages,
     );
-    await autoTranslateMessagesIfNeeded(uid, user.settings, allChats, req.log);
+    const settings = await measureExecutionTime(
+      "resolveUserSettings",
+      () => resolveUserSettings(res.locals.id, uid),
+      req,
+    );
+    await autoTranslateMessagesIfNeeded(uid, settings, allChats, req.log);
 
-    req.log.info({ id: user.id }, "Chats Fetch Successful");
+    req.log.info({ id: res.locals.id }, "Chats Fetch Successful");
     res.status(200).json({ chats });
   } catch (error) {
     next(error);
@@ -156,27 +151,26 @@ export const getOlderMessages = async (
         ? Math.min(Math.floor(rawLimit), 50)
         : 20;
 
-    const user = await measureExecutionTime(
-      "findUserById",
-      () => findUserById(res.locals.id),
-      req,
-    );
-
-    const uid = user.uid;
+    const uid = res.locals.uid;
     const result = await measureExecutionTime(
       "getOlderChatsBetweenUsers",
       () => getOlderChatsBetweenUsers(uid, friendUid, beforeDate, limit),
       req,
     );
 
+    const settings = await measureExecutionTime(
+      "resolveUserSettings",
+      () => resolveUserSettings(res.locals.id, uid),
+      req,
+    );
     await autoTranslateMessagesIfNeeded(
       uid,
-      user.settings,
+      settings,
       result.messages,
       req.log,
     );
 
-    req.log.info({ id: user.id, friendUid }, "Older Messages Fetch Successful");
+    req.log.info({ id: res.locals.id, friendUid }, "Older Messages Fetch Successful");
     return res.status(200).json(result);
   } catch (error) {
     next(error);
