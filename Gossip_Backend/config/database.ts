@@ -12,7 +12,29 @@ export default async function connectDatabase(conStr: string): Promise<void> {
     logger.info("Database Connected Successfully");
   });
 
-  await mongoose.connect(conStr);
+  await mongoose.connect(conStr, {
+    monitorCommands: true,
+  });
+
+  const monitoredCommands = new Set([
+    "find",
+    "getMore",
+    "insert",
+    "update",
+    "delete",
+  ]);
+  mongoose.connection.getClient().on("commandSucceeded", (event) => {
+    if (monitoredCommands.has(event.commandName)) {
+      logger.info(
+        {
+          command: event.commandName,
+          durationMs: event.duration,
+          requestId: event.requestId,
+        },
+        "MongoDB command completed",
+      );
+    }
+  });
 }
 
 export async function disconnectDatabase(): Promise<void> {

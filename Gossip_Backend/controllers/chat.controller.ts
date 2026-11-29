@@ -18,6 +18,7 @@ import {
 } from "../repository/chat.repository.js";
 import { translateMessages } from "../services/groq.service.js";
 import { JWTPayload } from "../types/auth.types.js";
+import { measureExecutionTime } from "../utils/mesure-execution-time.js";
 
 export const getFriendsandChats = async (
   req: Request,
@@ -25,10 +26,18 @@ export const getFriendsandChats = async (
   next: NextFunction,
 ) => {
   try {
-    const user = await findUserById(res.locals.id);
+    const user = await measureExecutionTime(
+      "findUserById",
+      () => findUserById(res.locals.id),
+      req,
+    );
 
     const uid = user.uid;
-    const friendUids = await getFriendUids(uid);
+    const friendUids = await measureExecutionTime(
+      "getFriendsUids",
+      () => getFriendUids(uid),
+      req,
+    );
 
     if (friendUids.length === 0) {
       return res.json({
@@ -42,8 +51,18 @@ export const getFriendsandChats = async (
       ),
     ];
 
-    const databaseUsers = await findUsersByUids(offlineUids);
-
+    const [databaseUsers, chats] = await Promise.all([
+      measureExecutionTime(
+        "findUsersByUids",
+        () => findUsersByUids(offlineUids),
+        req,
+      ),
+      measureExecutionTime(
+        "getUserChatHistory",
+        () => getUserChatHistory(uid),
+        req,
+      ),
+    ]);
     const databaseUserMap = new Map(
       databaseUsers.map((user) => [user.uid, user]),
     );
@@ -77,7 +96,6 @@ export const getFriendsandChats = async (
       };
     });
 
-    const chats = await getUserChatHistory(uid);
     const targetLanguage = user.settings?.translation?.language;
     if (
       user.settings?.translation?.alwaysTranslate &&

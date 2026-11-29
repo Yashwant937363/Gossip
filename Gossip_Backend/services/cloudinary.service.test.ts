@@ -15,6 +15,7 @@ vi.mock("../config/cloudinary.js", () => ({
 describe("uploadImage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    env.mockUpload = false;
   });
 
   it("should upload an image with the correct parameters and return its URL", async () => {

@@ -87,6 +87,8 @@ export async function setupUserSession(
 
     socket.join(uid);
 
+    const markDeliveredPromise = markDeliveredMessages(uid);
+    markDeliveredPromise.catch(() => {});
     const friendUids = await getFriendUids(uid);
 
     if (!socket.connected || usersStore.getSocketId(uid) !== socket.id) {
@@ -101,7 +103,7 @@ export async function setupUserSession(
     }
 
     socket.data.log.info("Setuped User Session");
-    await markDeliveredMessages(uid);
+    await markDeliveredPromise;
 
     if (!(socket.connected as boolean)) {
       const shouldMarkOffline = usersStore.userDisconnected(uid, socket.id);

@@ -28,7 +28,9 @@ export async function getUserChatHistory(uid: string) {
     $or: [{ senderUid: uid }, { receiverUid: uid }],
   })
     .sort({ createdAt: 1 })
-    .select({ __v: 0 });
+    .select({ __v: 0 })
+    .batchSize(2000)
+    .lean();
 }
 
 export interface MessageTranslationUpdate {
