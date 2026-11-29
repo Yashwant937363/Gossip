@@ -16,6 +16,9 @@ coverage/
 logs/
 *.log
 
+# Load test generated credentials
+load-tests/users.json
+
 # Editor & OS
 .DS_Store
 Thumbs.db
