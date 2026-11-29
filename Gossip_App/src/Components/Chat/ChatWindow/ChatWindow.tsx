@@ -77,14 +77,16 @@ export default function ChatWindow() {
   }, [uid, friends, fromuid, dispatch]);
 
   useEffect(() => {
-    if (chats.length > 0 && fromuid && uid) {
-      const lastIncoming = [...chats]
+    if (!fromuid || !uid) return;
+    const friendChats = chats[uid]?.messages ?? [];
+    if (friendChats.length > 0) {
+      const lastIncoming = [...friendChats]
         .reverse()
         .find((m) => m.receiverUid === fromuid && m.senderUid === uid);
 
       if (lastIncoming && !lastIncoming.seen) {
         seenMessages({ fromuid: uid });
-        dispatch(setSeenMessages(fromuid));
+        dispatch(setSeenMessages(uid));
       }
     }
   }, [chats, fromuid, uid, dispatch]);

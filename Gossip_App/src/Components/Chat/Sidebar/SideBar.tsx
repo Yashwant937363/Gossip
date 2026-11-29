@@ -19,16 +19,8 @@ export default function SideBar() {
 
   const findLastMessageByUID = (targetUid?: string) => {
     if (!targetUid) return undefined;
-    const reversedMessages = [...chats].reverse();
-    for (const message of reversedMessages) {
-      if (
-        message.senderUid === targetUid ||
-        message.receiverUid === targetUid
-      ) {
-        return message;
-      }
-    }
-    return undefined;
+    const msgs = chats[targetUid]?.messages;
+    return msgs && msgs.length > 0 ? msgs[msgs.length - 1] : undefined;
   };
 
   useEffect(() => {

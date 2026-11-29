@@ -24,3 +24,6 @@ load-tests/users.json
 Thumbs.db
 .idea/
 .vscode/
+
+#Agent docs
+dev-docs/

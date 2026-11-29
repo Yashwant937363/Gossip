@@ -92,23 +92,40 @@ export default function () {
   }
 
   // -------------------------------------------------------------------------
-  // 2. Hydration: POST /api/chat/getFriends
+  // 2. Hydration: POST /api/chat/getFriends + GET /api/chat/getChats (parallel)
   // -------------------------------------------------------------------------
-  const friendsRes = http.post(`${BASE_URL}/api/chat/getFriends`, null, {
-    headers,
-    tags: { name: "POST /api/chat/getFriends" },
-  });
+  const [friendsRes, chatsRes] = http.batch([
+    [
+      "POST",
+      `${BASE_URL}/api/chat/getFriends`,
+      null,
+      { headers, tags: { name: "POST /api/chat/getFriends" } },
+    ],
+    [
+      "GET",
+      `${BASE_URL}/api/chat/getChats`,
+      null,
+      { headers, tags: { name: "GET /api/chat/getChats" } },
+    ],
+  ]);
+
   const friendsOk = check(friendsRes, {
     "getFriends 200": (r) => r.status === 200,
   });
+  const chatsOk = check(chatsRes, {
+    "getChats 200": (r) => r.status === 200,
+  });
   httpSuccessRate.add(friendsOk);
+  httpSuccessRate.add(chatsOk);
 
   let recentChats = [];
-  if (friendsOk) {
+  if (chatsOk) {
     try {
-      const body = friendsRes.json();
-      if (Array.isArray(body?.chats)) {
-        recentChats = body.chats.slice(-20);
+      const body = chatsRes.json();
+      if (body?.chats && typeof body.chats === "object") {
+        recentChats = Object.values(body.chats)
+          .flatMap((bucket) => (Array.isArray(bucket?.messages) ? bucket.messages : []))
+          .slice(-20);
       }
     } catch (_) {
       // ignore parse errors

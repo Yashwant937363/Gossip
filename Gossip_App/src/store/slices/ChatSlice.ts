@@ -1,29 +1,37 @@
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { apiGetFriends } from "../../api/client";
+import { apiGetChats, apiGetFriends, apiGetOlderMessages } from "../../api/client";
 import {
   APIError,
+  ChatHistoryByFriend,
   Friend,
-  GetFriendsAndChatsResponse,
+  GetChatsResponse,
+  GetFriendsResponse,
+  GetOlderChatsResponse,
   IChat,
 } from "@gossip/shared";
 import { notify } from "../../utils/notify";
-import axios from "axios";
 import { getApiErrorMessage } from "../../api/api-error";
 
 export interface ChatState {
   friends: Friend[];
-  chats: IChat[];
+  chats: ChatHistoryByFriend;
   pending: boolean;
+  chatsPending: boolean;
+  hasMoreByFriend: Record<string, boolean>;
+  loadingOlderByFriend: Record<string, boolean>;
 }
 
 const initialState: ChatState = {
   friends: [],
-  chats: [],
+  chats: {},
   pending: false,
+  chatsPending: false,
+  hasMoreByFriend: {},
+  loadingOlderByFriend: {},
 };
 
 export const fetchFriends = createAsyncThunk<
-  GetFriendsAndChatsResponse,
+  GetFriendsResponse,
   { authtoken?: string },
   { rejectValue: APIError }
 >("chat/fetchFriends", async ({ authtoken }, { rejectWithValue }) => {
@@ -31,12 +39,42 @@ export const fetchFriends = createAsyncThunk<
     return await apiGetFriends(authtoken);
   } catch (error: unknown) {
     const message = getApiErrorMessage(error);
-
-    notify.error("Getting Chat Data", message);
-
+    notify.error("Getting Friends", message);
     return rejectWithValue({ error: message });
   }
 });
+
+export const fetchChats = createAsyncThunk<
+  GetChatsResponse,
+  { authtoken?: string },
+  { rejectValue: APIError }
+>("chat/fetchChats", async ({ authtoken }, { rejectWithValue }) => {
+  try {
+    return await apiGetChats(authtoken);
+  } catch (error: unknown) {
+    const message = getApiErrorMessage(error);
+    notify.error("Getting Chat Data", message);
+    return rejectWithValue({ error: message });
+  }
+});
+
+export const fetchOlderMessages = createAsyncThunk<
+  GetOlderChatsResponse & { friendUid: string },
+  { friendUid: string; before?: string; limit?: number; authtoken?: string },
+  { rejectValue: APIError }
+>(
+  "chat/fetchOlderMessages",
+  async ({ friendUid, before, limit = 20, authtoken }, { rejectWithValue }) => {
+    try {
+      const data = await apiGetOlderMessages(friendUid, before, limit, authtoken);
+      return { ...data, friendUid };
+    } catch (error: unknown) {
+      const message = getApiErrorMessage(error);
+      notify.error("Loading Older Messages", message);
+      return rejectWithValue({ error: message });
+    }
+  },
+);
 
 const chatSlice = createSlice({
   name: "chat",
@@ -60,8 +98,15 @@ const chatSlice = createSlice({
         return item;
       });
     },
-    addChat: (state, action: PayloadAction<IChat>) => {
-      state.chats.push(action.payload);
+    addChat: (
+      state,
+      action: PayloadAction<{ friendUid: string; chat: IChat }>,
+    ) => {
+      const { friendUid, chat } = action.payload;
+      if (!state.chats[friendUid]) {
+        state.chats[friendUid] = { messages: [] };
+      }
+      state.chats[friendUid].messages.push(chat);
     },
     addFriend: (state, action: PayloadAction<Friend>) => {
       const exists = state.friends.some((f) => f.uid === action.payload.uid);
@@ -71,21 +116,21 @@ const chatSlice = createSlice({
     },
     setSeenMessages: (state, action: PayloadAction<string>) => {
       const uid = action.payload;
-      state.chats = state.chats.map((item) => {
-        if (item.receiverUid === uid) {
-          return { ...item, seen: true };
-        }
-        return item;
-      });
+      const bucket = state.chats[uid];
+      if (!bucket) return;
+      bucket.messages = bucket.messages.map((item) =>
+        item.receiverUid === uid ? { ...item, seen: true } : item,
+      );
     },
     setReceivedMessages: (state, action: PayloadAction<string>) => {
       const uid = action.payload;
-      state.chats = state.chats.map((item) => {
-        if (item.receiverUid === uid && item.seen !== true) {
-          return { ...item, seen: false };
-        }
-        return item;
-      });
+      const bucket = state.chats[uid];
+      if (!bucket) return;
+      bucket.messages = bucket.messages.map((item) =>
+        item.receiverUid === uid && item.seen !== true
+          ? { ...item, seen: false }
+          : item,
+      );
     },
     setMultipleTranslatedMessages: (
       state,
@@ -95,23 +140,24 @@ const chatSlice = createSlice({
       }>,
     ) => {
       const { messages, language } = action.payload;
-      state.chats = state.chats.map((chat) => {
-        const translatedItem = messages.find(
-          (m) => m.id === chat._id?.toString(),
-        );
-        if (translatedItem) {
+      const translationMap = new Map(
+        messages.map((m) => [m.id, m.translatedText]),
+      );
+
+      for (const bucket of Object.values(state.chats)) {
+        bucket.messages = bucket.messages.map((chat) => {
+          const chatId = chat._id?.toString();
+          const translatedText = chatId ? translationMap.get(chatId) : undefined;
+          if (!translatedText) return chat;
+
           const existingList = chat.translatedText || [];
           const filtered = existingList.filter((t) => t.language !== language);
           return {
             ...chat,
-            translatedText: [
-              ...filtered,
-              { language, translatedText: translatedItem.translatedText },
-            ],
+            translatedText: [...filtered, { language, translatedText }],
           };
-        }
-        return chat;
-      });
+        });
+      }
     },
     setSingleTranslatedMessage: (
       state,
@@ -122,24 +168,29 @@ const chatSlice = createSlice({
       }>,
     ) => {
       const { id, translatedText, language } = action.payload;
-      state.chats = state.chats.map((chat) => {
-        if (chat._id === id) {
-          const existingList = chat.translatedText || [];
-          return {
-            ...chat,
-            translatedText: [
-              ...existingList.filter((t) => t && t.language !== language),
-              { translatedText, language },
-            ],
-          };
-        }
-        return chat;
-      });
+      for (const bucket of Object.values(state.chats)) {
+        const idx = bucket.messages.findIndex((chat) => chat._id === id);
+        if (idx === -1) continue;
+
+        const chat = bucket.messages[idx];
+        const existingList = chat.translatedText || [];
+        bucket.messages[idx] = {
+          ...chat,
+          translatedText: [
+            ...existingList.filter((t) => t && t.language !== language),
+            { translatedText, language },
+          ],
+        };
+        break;
+      }
     },
     clearChat: (state) => {
       state.friends = [];
-      state.chats = [];
+      state.chats = {};
       state.pending = false;
+      state.chatsPending = false;
+      state.hasMoreByFriend = {};
+      state.loadingOlderByFriend = {};
     },
   },
   extraReducers: (builder) => {
@@ -147,13 +198,52 @@ const chatSlice = createSlice({
       state.pending = true;
     });
     builder.addCase(fetchFriends.fulfilled, (state, action) => {
-      const data = action.payload;
-      state.friends = data.friends;
-      state.chats = data.chats;
+      state.friends = action.payload?.friends ?? [];
       state.pending = false;
     });
-    builder.addCase(fetchFriends.rejected, (state, action) => {
+    builder.addCase(fetchFriends.rejected, (state) => {
       state.pending = false;
+    });
+    builder.addCase(fetchChats.pending, (state) => {
+      state.chatsPending = true;
+    });
+    builder.addCase(fetchChats.fulfilled, (state, action) => {
+      const chats = action.payload?.chats ?? {};
+      state.chats = chats;
+      state.hasMoreByFriend = Object.fromEntries(
+        Object.entries(chats).map(([uid, bucket]) => [
+          uid,
+          (bucket?.messages?.length ?? 0) >= 20,
+        ]),
+      );
+      state.chatsPending = false;
+    });
+    builder.addCase(fetchChats.rejected, (state) => {
+      state.chatsPending = false;
+    });
+    builder.addCase(fetchOlderMessages.pending, (state, action) => {
+      state.loadingOlderByFriend[action.meta.arg.friendUid] = true;
+    });
+    builder.addCase(fetchOlderMessages.fulfilled, (state, action) => {
+      const { friendUid, messages, hasMore } = action.payload;
+      state.loadingOlderByFriend[friendUid] = false;
+      state.hasMoreByFriend[friendUid] = hasMore;
+
+      const existing = state.chats[friendUid]?.messages ?? [];
+      const existingIds = new Set(
+        existing.map((m) => m._id?.toString()).filter(Boolean),
+      );
+      const uniqueOlder = messages.filter((m) => {
+        const id = m._id?.toString();
+        return !id || !existingIds.has(id);
+      });
+
+      state.chats[friendUid] = {
+        messages: [...uniqueOlder, ...existing],
+      };
+    });
+    builder.addCase(fetchOlderMessages.rejected, (state, action) => {
+      state.loadingOlderByFriend[action.meta.arg.friendUid] = false;
     });
   },
 });

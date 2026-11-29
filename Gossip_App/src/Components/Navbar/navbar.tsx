@@ -3,13 +3,6 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { GearWide, List, PersonFill, X } from "react-bootstrap-icons";
 import { useDispatch, useSelector } from "react-redux";
 import { changePreviousPath } from "../../store/slices/UISlice";
-import {
-  fetchFriendRequests,
-  getUser,
-  setAuthtoken,
-} from "../../store/slices/UserSlice";
-import { fetchFriends } from "../../store/slices/ChatSlice";
-import Cookies from "js-cookie";
 import { RootState, AppDispatch } from "../../store/store";
 
 interface NavbarProps {
@@ -22,7 +15,6 @@ export default function Navbar({ title }: NavbarProps) {
   const profile = useSelector((state: RootState) => state.user.profile);
   const isLogin = useSelector((state: RootState) => state.user.isLogin);
   const isOnline = useSelector((state: RootState) => state.user.online);
-  const authtoken = useSelector((state: RootState) => state.user.authtoken);
   const location = useLocation();
 
   const handleMenuToggle = () => {
@@ -32,20 +24,6 @@ export default function Navbar({ title }: NavbarProps) {
   const handleNavlinkClick = () => {
     setIsMenuOpen(false);
   };
-
-  useEffect(() => {
-    const token = Cookies.get("authtoken");
-    if (token) {
-      dispatch(getUser({ authtoken: token }));
-    }
-  }, [dispatch]);
-
-  useEffect(() => {
-    if (isLogin && authtoken) {
-      dispatch(fetchFriends({ authtoken }));
-      dispatch(fetchFriendRequests({ authtoken }));
-    }
-  }, [isLogin, authtoken, dispatch]);
 
   useEffect(() => {
     if (!location.pathname.startsWith("/settings")) {

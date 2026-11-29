@@ -27,7 +27,9 @@ export function sendMessage({
         if (ack.success == false) {
           reject(new Error(ack.error || "Message has not been sent"));
         } else {
-          dispatch(addChat(ack.data));
+          if (ack.data) {
+            dispatch(addChat({ friendUid: touid, chat: ack.data }));
+          }
           resolve(ack);
         }
       },
@@ -44,7 +46,7 @@ export function registerChatListeners(
   dispatch: AppDispatch,
 ): () => void {
   const onReceiveMessage = (newChat: IChat) => {
-    dispatch(addChat(newChat));
+    dispatch(addChat({ friendUid: newChat.senderUid, chat: newChat }));
   };
 
   const onSeenMessages = ({ uid }: { uid: string }) => {

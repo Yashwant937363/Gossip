@@ -35,9 +35,24 @@ export interface IChat {
 export type Friend = UserPreview & {
   online?: boolean;
 };
-export interface GetFriendsAndChatsResponse {
+
+export interface FriendChatBucket {
+  messages: IChat[];
+}
+
+export type ChatHistoryByFriend = Record<string, FriendChatBucket>;
+
+export interface GetFriendsResponse {
   friends: Friend[];
-  chats: IChat[];
+}
+
+export interface GetChatsResponse {
+  chats: ChatHistoryByFriend;
+}
+
+export interface GetOlderChatsResponse {
+  messages: IChat[];
+  hasMore: boolean;
 }
 
 export interface UploadChatImageResponse {

@@ -20,6 +20,7 @@ import { type AppDispatch, RootState } from "./store/store";
 import ImageViewer from "./Components/Chat/ChatWindow/ImageViewer/ImageViewer";
 import AISettings from "./Components/Settings/AISettings/AISettings";
 import { NotificationContainer } from "./Components/Notifications";
+import { useAuthHydration } from "./Components/Hooks/useAuthHydration";
 
 export default function App() {
   const dispatch = useDispatch<AppDispatch>();
@@ -27,6 +28,7 @@ export default function App() {
   const themeMode = useSelector((state: RootState) => state.theme.themeMode);
   const colors = useSelector((state: RootState) => state.theme.colors);
 
+  useAuthHydration();
   useSocket();
 
   // Sync theme css variables

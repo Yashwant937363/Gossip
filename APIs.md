@@ -198,33 +198,20 @@ Uploads an image to Cloudinary for use in chat messaging.
   ```
 > **Workflow**: Send the resulting `url` in the `chat:sendmessage` socket event with `type: "image"`.
 
-#### 2. Get Friends & Conversations
-Retrieves all confirmed friends (with live online presence status) and full chat message history.
+#### 2. Get Friends
+Retrieves all confirmed friends with live online presence status.
 - **Method**: `POST`
 - **Route**: `/api/chat/getFriends`
 - **Headers**: `Authorization: Bearer <token>`
 - **Success Response (200 OK)**:
   ```json
   {
-    "msg": "ok",
     "friends": [
       {
         "uid": "x9y8z",
         "username": "JaneDoe",
         "profile": "https://res.cloudinary.com/...",
         "online": true
-      }
-    ],
-    "chats": [
-      {
-        "_id": "67123...",
-        "Sender_ID": "a1b2c",
-        "Receiver_ID": "x9y8z",
-        "text": "Hello Jane!",
-        "type": "text",
-        "seen": true,
-        "translatedText": [],
-        "createdAt": "2026-10-24T12:00:00.000Z"
       }
     ]
   }
@@ -233,6 +220,57 @@ Retrieves all confirmed friends (with live online presence status) and full chat
   ```json
   {
     "error": "no friends found"
+  }
+  ```
+
+#### 3. Get Initial Chats
+Retrieves the newest 20 messages per friend keyed by friend UID (`ChatHistoryByFriend`). If `alwaysTranslate` is enabled, untranslated incoming text messages are translated and persisted.
+- **Method**: `GET`
+- **Route**: `/api/chat/getChats`
+- **Headers**: `Authorization: Bearer <token>`
+- **Success Response (200 OK)**:
+  ```json
+  {
+    "chats": {
+      "x9y8z": {
+        "messages": [
+          {
+            "_id": "67123...",
+            "senderUid": "a1b2c",
+            "receiverUid": "x9y8z",
+            "text": "Hello Jane!",
+            "type": "text",
+            "seen": true,
+            "translatedText": [],
+            "createdAt": "2026-10-24T12:00:00.000Z"
+          }
+        ]
+      }
+    }
+  }
+  ```
+
+#### 4. Get Older Messages (Cursor Pagination)
+Retrieves up to `limit` (default `20`, max `50`) messages with a specific friend older than `before`.
+- **Method**: `GET`
+- **Route**: `/api/chat/messages/:friendUid?before=<ISO8601>&limit=20`
+- **Headers**: `Authorization: Bearer <token>`
+- **Success Response (200 OK)**:
+  ```json
+  {
+    "messages": [
+      {
+        "_id": "67123...",
+        "senderUid": "a1b2c",
+        "receiverUid": "x9y8z",
+        "text": "Earlier message",
+        "type": "text",
+        "seen": true,
+        "translatedText": [],
+        "createdAt": "2026-10-23T12:00:00.000Z"
+      }
+    ],
+    "hasMore": true
   }
   ```
 

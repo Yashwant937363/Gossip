@@ -4,7 +4,9 @@ import { UsersStore } from "../store/sessionStore.js";
 import { removeFile } from "../utils/file.js";
 import {
   APIError,
-  GetFriendsAndChatsResponse,
+  GetChatsResponse,
+  GetFriendsResponse,
+  GetOlderChatsResponse,
   UploadChatImageResponse,
 } from "@gossip/shared";
 import {
@@ -13,16 +15,16 @@ import {
 } from "../repository/user.repository.js";
 import { getFriendUids } from "../repository/friend.repository.js";
 import {
+  getOlderChatsBetweenUsers,
   getUserChatHistory,
-  saveMessageTranslations,
 } from "../repository/chat.repository.js";
-import { translateMessages } from "../services/groq.service.js";
+import { autoTranslateMessagesIfNeeded } from "../services/chat-translation.service.js";
 import { JWTPayload } from "../types/auth.types.js";
 import { measureExecutionTime } from "../utils/mesure-execution-time.js";
 
-export const getFriendsandChats = async (
+export const getFriends = async (
   req: Request,
-  res: Response<GetFriendsAndChatsResponse | { error: string }, JWTPayload>,
+  res: Response<GetFriendsResponse | { error: string }, JWTPayload>,
   next: NextFunction,
 ) => {
   try {
@@ -51,20 +53,14 @@ export const getFriendsandChats = async (
       ),
     ];
 
-    const [databaseUsers, chats] = await Promise.all([
-      measureExecutionTime(
-        "findUsersByUids",
-        () => findUsersByUids(offlineUids),
-        req,
-      ),
-      measureExecutionTime(
-        "getUserChatHistory",
-        () => getUserChatHistory(uid),
-        req,
-      ),
-    ]);
+    const databaseUsers = await measureExecutionTime(
+      "findUsersByUids",
+      () => findUsersByUids(offlineUids),
+      req,
+    );
+
     const databaseUserMap = new Map(
-      databaseUsers.map((user) => [user.uid, user]),
+      databaseUsers.map((dbUser) => [dbUser.uid, dbUser]),
     );
 
     const newFriends = friendUids.map((friendUid) => {
@@ -96,62 +92,92 @@ export const getFriendsandChats = async (
       };
     });
 
-    const targetLanguage = user.settings?.translation?.language;
-    if (
-      user.settings?.translation?.alwaysTranslate &&
-      targetLanguage &&
-      targetLanguage !== "original"
-    ) {
-      const inputTranslateText = chats
-        .filter(
-          (chat) =>
-            chat.receiverUid === uid &&
-            chat.type === "text" &&
-            !chat.translatedText.some((t) => t?.language === targetLanguage),
-        )
-        .map((chat) => ({
-          id: chat._id.toString(),
-          text: chat.text,
-        }));
-
-      if (inputTranslateText.length > 0) {
-        try {
-          const translatedResult = await translateMessages({
-            messages: inputTranslateText,
-            to: targetLanguage,
-          });
-
-          if (translatedResult.messages.length > 0) {
-            await saveMessageTranslations(
-              translatedResult.language,
-              translatedResult.messages,
-              uid,
-            );
-
-            const translationMap = new Map(
-              translatedResult.messages.map((m) => [m.id, m.translatedText]),
-            );
-
-            for (const chat of chats) {
-              const translatedText = translationMap.get(chat._id.toString());
-              if (translatedText) {
-                chat.translatedText.push({
-                  language: translatedResult.language,
-                  translatedText,
-                });
-              }
-            }
-          }
-        } catch (err) {
-          req.log.warn(
-            { err, uid },
-            "Auto-translation during getFriendsandChats failed",
-          );
-        }
-      }
-    }
     req.log.info({ id: user.id }, "Friends Fetch Successful");
-    res.status(200).json({ friends: newFriends, chats });
+    res.status(200).json({ friends: newFriends });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getChats = async (
+  req: Request,
+  res: Response<GetChatsResponse | APIError, JWTPayload>,
+  next: NextFunction,
+) => {
+  try {
+    const user = await measureExecutionTime(
+      "findUserById",
+      () => findUserById(res.locals.id),
+      req,
+    );
+
+    const uid = user.uid;
+    const chats = await measureExecutionTime(
+      "getUserChatHistory",
+      () => getUserChatHistory(uid),
+      req,
+    );
+
+    const allChats = Object.values(chats).flatMap(
+      (bucket) => bucket.messages,
+    );
+    await autoTranslateMessagesIfNeeded(uid, user.settings, allChats, req.log);
+
+    req.log.info({ id: user.id }, "Chats Fetch Successful");
+    res.status(200).json({ chats });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getOlderMessages = async (
+  req: Request<{ friendUid: string }, {}, {}, { before?: string; limit?: string }>,
+  res: Response<GetOlderChatsResponse | APIError, JWTPayload>,
+  next: NextFunction,
+) => {
+  try {
+    const { friendUid } = req.params;
+    if (!friendUid || friendUid.trim() === "") {
+      return res.status(400).json({ error: "Friend UID is required" });
+    }
+
+    let beforeDate: Date | undefined;
+    if (req.query.before) {
+      const parsed = new Date(req.query.before);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({ error: "Invalid 'before' timestamp" });
+      }
+      beforeDate = parsed;
+    }
+
+    const rawLimit = Number(req.query.limit);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(Math.floor(rawLimit), 50)
+        : 20;
+
+    const user = await measureExecutionTime(
+      "findUserById",
+      () => findUserById(res.locals.id),
+      req,
+    );
+
+    const uid = user.uid;
+    const result = await measureExecutionTime(
+      "getOlderChatsBetweenUsers",
+      () => getOlderChatsBetweenUsers(uid, friendUid, beforeDate, limit),
+      req,
+    );
+
+    await autoTranslateMessagesIfNeeded(
+      uid,
+      user.settings,
+      result.messages,
+      req.log,
+    );
+
+    req.log.info({ id: user.id, friendUid }, "Older Messages Fetch Successful");
+    return res.status(200).json(result);
   } catch (error) {
     next(error);
   }

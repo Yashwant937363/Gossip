@@ -1,13 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import SendChat from "./SendChat/SendChat";
 import ReceivedChat from "./ReceiveChat/Received";
 import { useNavigate } from "react-router-dom";
 import ChatDate from "./ChatDate";
-import { setMultipleTranslatedMessages } from "../../../store/slices/ChatSlice";
+import {
+  fetchOlderMessages,
+  setMultipleTranslatedMessages,
+} from "../../../store/slices/ChatSlice";
 import { RootState, AppDispatch } from "../../../store/store";
 import { ChevronDown } from "react-bootstrap-icons";
 import { apiTranslate } from "../../../api/client";
+
+function pickAdaptiveLimit(velocityPxPerSec: number): number {
+  if (velocityPxPerSec >= 700) return 50;
+  if (velocityPxPerSec >= 250) return 35;
+  return 20;
+}
 
 export default function ChatContainer() {
   const dispatch = useDispatch<AppDispatch>();
@@ -18,6 +27,16 @@ export default function ChatContainer() {
   const fromuid = useSelector((state: RootState) => state.user.uid);
   const username = useSelector((state: RootState) => state.user.username);
   const chats = useSelector((state: RootState) => state.chat.chats);
+  const hasMore = useSelector((state: RootState) =>
+    openedchat?.uid
+      ? (state.chat.hasMoreByFriend[openedchat.uid] ?? false)
+      : false,
+  );
+  const loadingOlder = useSelector((state: RootState) =>
+    openedchat?.uid
+      ? (state.chat.loadingOlderByFriend[openedchat.uid] ?? false)
+      : false,
+  );
   const userTranslateLanguage = useSelector(
     (state: RootState) => state.user.settings.translation.language,
   );
@@ -32,7 +51,16 @@ export default function ChatContainer() {
 
   const isNearBottomRef = useRef(true);
   const prevOpenedChatRef = useRef<string | null>(null);
-  const prevChatsLengthRef = useRef<number>(0);
+  const prevLastMessageIdRef = useRef<string | null>(null);
+  const scrollMetricsRef = useRef({
+    top: 0,
+    time: 0,
+    velocityPxPerSec: 0,
+  });
+  const pendingPrependRef = useRef<{
+    prevScrollHeight: number;
+    prevScrollTop: number;
+  } | null>(null);
 
   const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
     if (containerRef.current) {
@@ -56,7 +84,62 @@ export default function ChatContainer() {
     } else {
       setShowScrollDown(true);
     }
+
+    // Track upward scroll velocity and prefetch older messages adaptively
+    const now = performance.now();
+    const prev = scrollMetricsRef.current;
+    const dt = (now - prev.time) / 1000;
+    const dy = prev.top - scrollTop; // positive when scrolling up
+
+    let velocity = prev.velocityPxPerSec;
+    if (dt > 0 && dt < 0.5 && dy > 0) {
+      velocity = 0.7 * velocity + 0.3 * (dy / dt);
+    } else if (dt >= 0.5 || dy < 0) {
+      velocity = 0;
+    }
+    scrollMetricsRef.current = { top: scrollTop, time: now, velocityPxPerSec: velocity };
+
+    const secondsToTop = velocity > 0 ? scrollTop / velocity : Infinity;
+    const shouldPrefetch = scrollTop <= 120 || (dy > 0 && secondsToTop <= 1.2);
+
+    if (
+      shouldPrefetch &&
+      openedchat?.uid &&
+      hasMore &&
+      !loadingOlder &&
+      !pendingPrependRef.current &&
+      userchat.length > 0
+    ) {
+      const oldest = userchat[0];
+      const before = oldest?.createdAt
+        ? new Date(oldest.createdAt).toISOString()
+        : undefined;
+      pendingPrependRef.current = {
+        prevScrollHeight: scrollHeight,
+        prevScrollTop: scrollTop,
+      };
+      dispatch(
+        fetchOlderMessages({
+          friendUid: openedchat.uid,
+          before,
+          limit: pickAdaptiveLimit(velocity),
+        }),
+      );
+    }
   };
+
+  useLayoutEffect(() => {
+    if (!pendingPrependRef.current || !containerRef.current || loadingOlder) {
+      return;
+    }
+    const { prevScrollHeight, prevScrollTop } = pendingPrependRef.current;
+    const newScrollHeight = containerRef.current.scrollHeight;
+    if (newScrollHeight > prevScrollHeight) {
+      containerRef.current.scrollTop =
+        newScrollHeight - prevScrollHeight + prevScrollTop;
+    }
+    pendingPrependRef.current = null;
+  }, [userchat, loadingOlder]);
 
   const handleScrollDownClick = () => {
     scrollToBottom("smooth");
@@ -67,45 +150,42 @@ export default function ChatContainer() {
   useEffect(() => {
     if (!openedchat?.uid) return;
 
-    const filteredChats = chats.filter(
-      (item) =>
-        item.senderUid === openedchat.uid ||
-        item.receiverUid === openedchat.uid,
-    );
+    const filteredChats = chats[openedchat.uid]?.messages ?? [];
     setUserChats(filteredChats);
 
     const isNewChat = prevOpenedChatRef.current !== openedchat.uid;
-    const addedCount = filteredChats.length - prevChatsLengthRef.current;
+    const lastMessage = filteredChats[filteredChats.length - 1];
+    const lastMessageId = lastMessage?._id?.toString() || null;
+    const hasNewBottomMessage =
+      Boolean(lastMessageId) && lastMessageId !== prevLastMessageIdRef.current;
 
     if (isNewChat) {
       // Switched / opened a new conversation: reset counters and scroll down
+      pendingPrependRef.current = null;
+      scrollMetricsRef.current = { top: 0, time: 0, velocityPxPerSec: 0 };
       setNewMessagesCount(0);
       setShowScrollDown(false);
       isNearBottomRef.current = true;
       setTimeout(() => {
         scrollToBottom("auto");
       }, 50);
-    } else if (addedCount > 0) {
-      // Brand new message(s) added
-      const lastMessage = filteredChats[filteredChats.length - 1];
+    } else if (hasNewBottomMessage) {
+      // Brand new message added at bottom (ignores prepended older messages)
       const isSentByMe = lastMessage?.senderUid === fromuid;
 
       if (isSentByMe || isNearBottomRef.current) {
-        // User sent it or was already at the bottom: scroll down
         setTimeout(() => {
           scrollToBottom("smooth");
         }, 50);
         setNewMessagesCount(0);
       } else {
-        // User is scrolled up: DO NOT auto-scroll, increment counter and show button
-        setNewMessagesCount((prev) => prev + addedCount);
+        setNewMessagesCount((prev) => prev + 1);
         setShowScrollDown(true);
       }
     }
-    // Note: If addedCount <= 0 (e.g. in-place translation update), NO scroll is triggered!
 
     prevOpenedChatRef.current = openedchat.uid;
-    prevChatsLengthRef.current = filteredChats.length;
+    prevLastMessageIdRef.current = lastMessageId;
 
     // If always translate is on, call backend POST /api/ai/translate
     if (
@@ -178,6 +258,13 @@ export default function ChatContainer() {
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto p-4 flex flex-col gap-2 relative bg-bg5"
       >
+        {loadingOlder && (
+          <div className="flex flex-col gap-2 py-2 animate-pulse" aria-busy="true">
+            <div className="self-start h-8 w-44 rounded-2xl rounded-tl-sm bg-bg15" />
+            <div className="self-end h-8 w-56 rounded-2xl rounded-tr-sm bg-bg20" />
+            <div className="self-start h-8 w-36 rounded-2xl rounded-tl-sm bg-bg15" />
+          </div>
+        )}
         {userchat.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full opacity-60 text-center select-none">
             <p className="text-sm font-semibold">

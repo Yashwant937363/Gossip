@@ -4,7 +4,9 @@ import {
   AnalyzeImageInput,
   ChatbotInput,
   ChatbotResult,
-  GetFriendsAndChatsResponse,
+  GetChatsResponse,
+  GetFriendsResponse,
+  GetOlderChatsResponse,
   GetUserResponse,
   ImageAnalysisResult,
   SearchUserItem,
@@ -95,11 +97,54 @@ export const apiUploadImage = async (file: File | Blob) => {
   return response.data;
 };
 
-export const apiGetFriends = async (token?: string) => {
-  const authToken = token || getAuthToken();
-  const response = await api.post<GetFriendsAndChatsResponse>(
+function requireAuthToken(token?: string): string {
+  const authToken = (token ?? getAuthToken()).trim();
+  if (!authToken) {
+    throw new Error("Authentication token is missing");
+  }
+  return authToken;
+}
+
+export const apiGetFriends = async (
+  token?: string,
+): Promise<GetFriendsResponse> => {
+  const authToken = requireAuthToken(token);
+  const response = await api.post<GetFriendsResponse>(
     "/api/chat/getFriends",
     {},
+    {
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+      },
+    },
+  );
+  return response.data;
+};
+
+export const apiGetChats = async (
+  token?: string,
+): Promise<GetChatsResponse> => {
+  const authToken = requireAuthToken(token);
+  const response = await api.get<GetChatsResponse>("/api/chat/getChats", {
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+    },
+  });
+  return response.data;
+};
+
+export const apiGetOlderMessages = async (
+  friendUid: string,
+  before?: string,
+  limit = 20,
+  token?: string,
+): Promise<GetOlderChatsResponse> => {
+  const authToken = requireAuthToken(token);
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) params.set("before", before);
+
+  const response = await api.get<GetOlderChatsResponse>(
+    `/api/chat/messages/${encodeURIComponent(friendUid)}?${params.toString()}`,
     {
       headers: {
         Authorization: `Bearer ${authToken}`,
