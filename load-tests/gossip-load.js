@@ -119,10 +119,16 @@ export default function () {
   httpSuccessRate.add(chatsOk);
 
   let recentChats = [];
+  let chatBuckets = [];
   if (chatsOk) {
     try {
       const body = chatsRes.json();
       if (body?.chats && typeof body.chats === "object") {
+        chatBuckets = Object.entries(body.chats).map(([friendUid, bucket]) => ({
+          friendUid,
+          nextCursor: bucket?.nextCursor || null,
+          hasMore: Boolean(bucket?.hasMore),
+        }));
         recentChats = Object.values(body.chats)
           .flatMap((bucket) => (Array.isArray(bucket?.messages) ? bucket.messages : []))
           .slice(-20);
@@ -130,6 +136,31 @@ export default function () {
     } catch (_) {
       // ignore parse errors
     }
+  }
+
+  // 2b. Pagination: 65% of sessions load older messages for a conversation
+  if (Math.random() < 0.65 && user.friends.length > 0) {
+    const paginatedBuckets = chatBuckets.filter((b) => b.hasMore && b.nextCursor);
+    const chosenBucket =
+      paginatedBuckets.length > 0 ? pickRandom(paginatedBuckets) : null;
+    const friendUid = chosenBucket
+      ? chosenBucket.friendUid
+      : pickRandom(user.friends);
+    const cursorParam = chosenBucket?.nextCursor
+      ? `?before=${encodeURIComponent(chosenBucket.nextCursor)}`
+      : "";
+
+    const olderRes = http.get(
+      `${BASE_URL}/api/chat/messages/${encodeURIComponent(friendUid)}${cursorParam}`,
+      {
+        headers,
+        tags: { name: "GET /api/chat/messages/:friendUid" },
+      },
+    );
+    const olderOk = check(olderRes, {
+      "getOlderMessages 200": (r) => r.status === 200,
+    });
+    httpSuccessRate.add(olderOk);
   }
 
   // -------------------------------------------------------------------------
