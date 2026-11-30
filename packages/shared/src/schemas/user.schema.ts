@@ -3,8 +3,8 @@ import { userSettingsSchema } from "./settings.schema";
 
 export const baseUserSchema = z.object({
   username: z.string().trim().min(3),
-  firstname: z.string().trim(),
-  lastname: z.string().trim(),
+  firstname: z.string().trim().min(1, "First name is required"),
+  lastname: z.string().trim().min(1, "Last name is required"),
   email: z.string().email(),
   profile: z.string().default(""),
   settings: userSettingsSchema,

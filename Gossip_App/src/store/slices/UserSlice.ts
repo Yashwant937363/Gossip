@@ -55,26 +55,29 @@ const initialState: UserState = {
 
 export const signUpUser = createAsyncThunk<
   SignupResponse,
-  { signUpData: FormData },
+  { signUpData: FormData; sessionId: string },
   { rejectValue: APIError }
->("user/signupuser", async ({ signUpData }, { rejectWithValue }) => {
-  try {
-    const data = await apiSignUp(signUpData);
-    Cookies.set("authtoken", data.authtoken, { expires: 365 });
-    notify.success("Sign Up Successful", "Welcome to Gossip!");
+>(
+  "user/signupuser",
+  async ({ signUpData, sessionId }, { rejectWithValue }) => {
+    try {
+      const data = await apiSignUp(signUpData, sessionId);
+      Cookies.set("authtoken", data.authtoken, { expires: 365 });
+      notify.success("Sign Up Successful", "Welcome to Gossip!");
 
-    return data;
-  } catch (error: any) {
-    const message = getApiErrorMessage(
-      error,
-      "Failed to signup, Try again after some time",
-    );
+      return data;
+    } catch (error: any) {
+      const message = getApiErrorMessage(
+        error,
+        "Failed to signup, Try again after some time",
+      );
 
-    notify.error("Sign Up", message);
+      notify.error("Sign Up", message);
 
-    return rejectWithValue({ error: message });
-  }
-});
+      return rejectWithValue({ error: message });
+    }
+  },
+);
 
 export const signInUser = createAsyncThunk<
   SigninResponse,

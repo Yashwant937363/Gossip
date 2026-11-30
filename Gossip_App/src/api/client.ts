@@ -11,6 +11,7 @@ import {
   ImageAnalysisResult,
   SearchUserItem,
   SearchUsersResponse,
+  SendEmailOtpResponse,
   SigninReq,
   SigninResponse,
   SignupResponse,
@@ -19,6 +20,7 @@ import {
   TranslateMessagesInput,
   TranslateMessagesResult,
   UploadChatImageResponse,
+  VerifyEmailOtpResponse,
 } from "@gossip/shared";
 
 const SERVER_URL =
@@ -41,13 +43,14 @@ api.interceptors.request.use((config) => {
 });
 
 // Auth APIs
-export const apiSignUp = async (formData: FormData) => {
+export const apiSignUp = async (formData: FormData, sessionId: string) => {
   const response = await api.post<SignupResponse>(
     "/api/auth/signup",
     formData,
     {
       headers: {
         "Content-Type": "multipart/form-data",
+        Authorization: `Bearer ${sessionId}`,
       },
     },
   );
@@ -76,8 +79,24 @@ export const apiGetUser = async (token?: string) => {
   return response.data;
 };
 
-export const apiSendEmailOtp = async (email: string) => {
-  const response = await api.post("/api/auth/send-email-otp", { email });
+export const apiSendEmailOtp = async (
+  email: string,
+): Promise<SendEmailOtpResponse> => {
+  const response = await api.post<SendEmailOtpResponse>(
+    "/api/auth/send-email-otp",
+    { email },
+  );
+  return response.data;
+};
+
+export const apiVerifyEmailOtp = async (
+  email: string,
+  otp: string,
+): Promise<VerifyEmailOtpResponse> => {
+  const response = await api.post<VerifyEmailOtpResponse>(
+    "/api/auth/verify-email-otp",
+    { email, otp },
+  );
   return response.data;
 };
 

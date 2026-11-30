@@ -5,17 +5,27 @@ import {
   findUserById,
 } from "../repository/user.repository.js";
 import { nanoid } from "nanoid";
-import { SendEmailOtpReq, SigninReq, SignupReq } from "@gossip/shared";
+import {
+  SendEmailOtpReq,
+  SendEmailOtpResponse,
+  SigninReq,
+  SignupReq,
+  VerifyEmailOtpReq,
+  VerifyEmailOtpResponse,
+  GetUserResponse,
+} from "@gossip/shared";
 import { compareHash, getHash } from "../services/bcrypt.service.js";
 import { generateToken } from "../services/jwt.service.js";
 import { generateEmailOtp, sendEmailOtp } from "../services/email.service.js";
 import { processAndUploadImage } from "../services/image.service.js";
-import { GetUserResponse } from "@gossip/shared";
 import { JWTPayload } from "../types/auth.types.js";
 import {
   EmailAlreadyExistsError,
   InvalidCredentialsError,
+  InvalidVerificationSessionError,
 } from "../errors/index.js";
+import { otpStore } from "../store/otpStore.js";
+import { emailVerificationSessionStore } from "../store/emailVerificationSessionStore.js";
 import { removeFile } from "../utils/file.js";
 
 export const getUser = async (
@@ -45,12 +55,27 @@ export const getUser = async (
 
 export const signupUser = async (
   req: Request<{}, {}, SignupReq>,
-  res: Response,
+  res: Response<
+    { authtoken: string; uid: string },
+    { verifiedEmail?: string; verificationSessionId?: string }
+  >,
   next: NextFunction,
 ) => {
   let url = "";
   try {
-    const existingUser = await findUserByEmail(req.body.email);
+    const { verifiedEmail, verificationSessionId } = res.locals;
+    if (!verifiedEmail || !verificationSessionId) {
+      throw new InvalidVerificationSessionError(
+        "Email verification session is required",
+      );
+    }
+
+    emailVerificationSessionStore.verifySessionEmail(
+      verificationSessionId,
+      req.body.email,
+    );
+
+    const existingUser = await findUserByEmail(verifiedEmail);
     if (existingUser) {
       throw new EmailAlreadyExistsError();
     }
@@ -66,10 +91,12 @@ export const signupUser = async (
       username: req.body.username,
       firstname: req.body.firstname,
       lastname: req.body.lastname,
-      email: req.body.email,
+      email: verifiedEmail,
       password: password,
       uid: nanoid(5),
+      settings: req.body.settings,
     });
+    emailVerificationSessionStore.consumeSession(verificationSessionId);
     const authtoken = generateToken<JWTPayload>({
       id: newUser.id,
       uid: newUser.uid,
@@ -120,15 +147,42 @@ export const signinUser = async (
 
 export const sendEmailOtpController = async (
   req: Request<{}, {}, SendEmailOtpReq>,
-  res: Response,
+  res: Response<SendEmailOtpResponse>,
   next: NextFunction,
 ) => {
   try {
+    const normalizedEmail = req.body.email.trim().toLowerCase();
+    const existingUser = await findUserByEmail(normalizedEmail);
+    if (existingUser) {
+      throw new EmailAlreadyExistsError("this email is already exits");
+    }
+
     const otp = generateEmailOtp();
-    await sendEmailOtp(req.body.email, otp);
+    otpStore.setOtp(normalizedEmail, otp);
+    await sendEmailOtp(normalizedEmail, otp);
     req.log.info("OTP Email sent successfully");
     return res.status(200).json({
       message: "Email sent successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyEmailOtpController = (
+  req: Request<{}, {}, VerifyEmailOtpReq>,
+  res: Response<VerifyEmailOtpResponse>,
+  next: NextFunction,
+) => {
+  try {
+    otpStore.verifyOtp(req.body.email, req.body.otp);
+    const sessionId = emailVerificationSessionStore.createSession(
+      req.body.email,
+    );
+    req.log.info("Email OTP verified successfully");
+    return res.status(200).json({
+      message: "Email verified successfully",
+      sessionId,
     });
   } catch (error) {
     next(error);

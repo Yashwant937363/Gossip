@@ -1,4 +1,5 @@
 import { AppError } from "./appError";
+export * from "./auth.error";
 export * from "./friend-request.error";
 export * from "./chat.error";
 

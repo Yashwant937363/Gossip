@@ -16,7 +16,8 @@ import {
 } from "../../../store/slices/UserSlice";
 import { useDispatch, useSelector } from "react-redux";
 import { useToggle } from "../../Hooks/useToggle";
-import { apiSendEmailOtp } from "../../../api/client";
+import { apiSendEmailOtp, apiVerifyEmailOtp } from "../../../api/client";
+import { getApiErrorMessage } from "../../../api/api-error";
 import { RootState, AppDispatch } from "../../../store/store";
 import { notify } from "../../../utils/notify";
 
@@ -30,7 +31,8 @@ export default function SignUp({}: SignUpProps) {
   const profile = useSelector((state: RootState) => state.user.profile);
   const [otpLoading, setOtpLoading] = useState(false);
   const [isVerified, setVerified] = useState(false);
-  const [serverOTP, setServerOTP] = useState<string>("");
+  const [verificationSessionId, setVerificationSessionId] =
+    useState<string>("");
   const [inputOTP, setInputOTP] = useState("");
   const [otpSent, setOtpSent] = useState(false);
 
@@ -43,6 +45,8 @@ export default function SignUp({}: SignUpProps) {
   } = useForm<{
     profile: FileList;
     username: string;
+    firstname: string;
+    lastname: string;
     email: string;
     password: string;
     otp: string;
@@ -56,70 +60,84 @@ export default function SignUp({}: SignUpProps) {
     }
     setOtpLoading(true);
     try {
-      const response = await apiSendEmailOtp(email);
+      const response = await apiSendEmailOtp(email.trim());
       setOtpSent(true);
-      if (response?.otp) {
-        setServerOTP(response.otp.toString());
-      }
+      setVerified(false);
+      setVerificationSessionId("");
       notify.success("OTP Sent", response.message || "OTP sent to your email");
-    } catch (err: any) {
-      console.error(err);
+    } catch (err: unknown) {
       notify.error(
         "OTP Failed",
-        err.response?.data?.message || "Failed to send OTP",
+        getApiErrorMessage(err, "Failed to send OTP"),
       );
     } finally {
       setOtpLoading(false);
     }
   };
 
-  const handleVerifyOTP = () => {
+  const handleVerifyOTP = async () => {
+    const email = watch("email");
+    if (!email || email.trim() === "") {
+      notify.warning("Validation", "Please enter email first");
+      return;
+    }
     if (!inputOTP || inputOTP.trim() === "") {
       notify.warning("Validation", "Please enter the received OTP");
       return;
     }
     setOtpLoading(true);
-    setTimeout(() => {
-      // If server returned an OTP check it, otherwise allow verification if OTP was sent
-      if (!serverOTP || serverOTP === inputOTP.trim()) {
-        setVerified(true);
-        notify.success("Verified", "Email Verification Successful");
-      } else {
-        notify.error("Invalid OTP", "Invalid OTP entered");
-      }
+    try {
+      const response = await apiVerifyEmailOtp(email.trim(), inputOTP.trim());
+      setVerificationSessionId(response.sessionId);
+      setVerified(true);
+      notify.success("Verified", response.message || "Email Verification Successful");
+    } catch (err: unknown) {
+      notify.error(
+        "Invalid OTP",
+        getApiErrorMessage(err, "OTP verification failed"),
+      );
+    } finally {
       setOtpLoading(false);
-    }, 500);
+    }
   };
 
   const onSubmit = (data: {
     profile: FileList;
     username: string;
+    firstname: string;
+    lastname: string;
     email: string;
     password: string;
   }) => {
-    if (!isVerified) {
+    if (!isVerified || !verificationSessionId) {
       notify.warning("Verification Required", "Please verify your email first");
       return;
     }
+
+    const username = data.username.trim();
+    const firstname = data.firstname.trim();
+    const lastname = data.lastname.trim();
 
     const signUpData = new FormData();
     if (data.profile?.[0]) {
       signUpData.append("profile", data.profile[0]);
     }
-    signUpData.append("username", data.username.trim());
+    signUpData.append("username", username);
+    signUpData.append("firstname", firstname);
+    signUpData.append("lastname", lastname);
     signUpData.append("email", data.email.trim());
     signUpData.append("password", data.password);
 
     dispatch(
       setSignUpDetails({
         profile: profile,
-        firstname: data.username,
-        lastname: "",
-        username: data.username,
+        firstname,
+        lastname,
+        username,
         email: data.email,
       }),
     );
-    dispatch(signUpUser({ signUpData }));
+    dispatch(signUpUser({ signUpData, sessionId: verificationSessionId }));
   };
 
   return (
@@ -185,6 +203,53 @@ export default function SignUp({}: SignUpProps) {
             {errors.username.message}
           </span>
         )}
+      </div>
+
+      {/* Firstname and Lastname */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="firstname"
+            className="text-sm font-medium opacity-90"
+          >
+            First Name
+          </label>
+          <input
+            type="text"
+            id="firstname"
+            placeholder="First name"
+            className="w-full bg-transparent border-b border-bg20 focus:border-themeColor text-textColor px-3 py-1.5 text-sm focus:outline-none transition-colors"
+            {...register("firstname", {
+              required: "First name is required",
+              validate: (v) => v.trim().length > 0 || "First name is required",
+            })}
+          />
+          {errors.firstname && (
+            <span className="text-xs text-rose-400">
+              {errors.firstname.message}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="lastname" className="text-sm font-medium opacity-90">
+            Last Name
+          </label>
+          <input
+            type="text"
+            id="lastname"
+            placeholder="Last name"
+            className="w-full bg-transparent border-b border-bg20 focus:border-themeColor text-textColor px-3 py-1.5 text-sm focus:outline-none transition-colors"
+            {...register("lastname", {
+              required: "Last name is required",
+              validate: (v) => v.trim().length > 0 || "Last name is required",
+            })}
+          />
+          {errors.lastname && (
+            <span className="text-xs text-rose-400">
+              {errors.lastname.message}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Email and OTP */}

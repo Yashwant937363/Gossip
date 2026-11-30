@@ -1,9 +1,13 @@
+import crypto from "crypto";
 import { Transporter } from "nodemailer";
 import { env } from "../config/env.js";
 import transporter from "../config/mailer.js";
 
-export function generateEmailOtp(randomFn = Math.random): string {
-  return Math.floor(100000 + randomFn() * 900000).toString();
+export function generateEmailOtp(randomFn?: () => number): string {
+  if (randomFn) {
+    return Math.floor(100000 + randomFn() * 900000).toString();
+  }
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 export async function sendEmailOtp(

@@ -59,9 +59,10 @@ socket.on("connect_error", (err) => {
 ### Authentication Endpoints (`/api/auth`)
 
 #### 1. User Signup
-Registers a new user and returns an authentication token.
+Registers a new user and returns an authentication token. Requires a verified email session ID from `/api/auth/verify-email-otp`.
 - **Method**: `POST`
 - **Route**: `/api/auth/signup`
+- **Headers**: `Authorization: Bearer <sessionId>`
 - **Content-Type**: `multipart/form-data`
 - **Body Fields**:
   - `username` (string, required): 1–50 characters.
@@ -152,7 +153,7 @@ Retrieves the profile of the authenticated user.
   - `404 Not Found`: `"Automatic Login Failed"`
 
 #### 4. Send Email OTP
-Generates and sends a 6-digit verification OTP to the specified email address.
+Generates and sends a 6-digit verification OTP to the specified email address (if not already registered) and stores it in the backend OTP store.
 - **Method**: `POST`
 - **Route**: `/api/auth/send-email-otp`
 - **Content-Type**: `application/json`
@@ -165,17 +166,35 @@ Generates and sends a 6-digit verification OTP to the specified email address.
 - **Success Response (200 OK)**:
   ```json
   {
-    "success": true,
     "message": "Email sent successfully"
   }
   ```
-- **Error Response (500 Internal Server Error)**:
+- **Error Responses**:
+  - `409 Conflict`: Email already exists.
+  - `500 Internal Server Error`: Failed to send email.
+
+#### 5. Verify Email OTP
+Verifies the 6-digit OTP against the backend OTP store (enforcing TTL and max attempts) and returns a verification `sessionId` for signup.
+- **Method**: `POST`
+- **Route**: `/api/auth/verify-email-otp`
+- **Content-Type**: `application/json`
+- **Body**:
   ```json
   {
-    "success": false,
-    "message": "Failed to send email"
+    "email": "user@example.com",
+    "otp": "123456"
   }
   ```
+- **Success Response (200 OK)**:
+  ```json
+  {
+    "message": "Email verified successfully",
+    "sessionId": "550e8400-e29b-41d4-a716-446655440000"
+  }
+  ```
+- **Error Responses**:
+  - `400 Bad Request`: Invalid OTP, OTP expired, or OTP not found.
+  - `429 Too Many Requests`: Maximum OTP verification attempts exceeded.
 
 ---
 

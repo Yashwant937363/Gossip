@@ -10,9 +10,8 @@ import { RootState } from "../../store/store";
 export default function Account() {
   const [signup, setSignup] = useState<boolean>(false);
   const { type } = useParams<{ type?: string }>();
-  const isLogin = useSelector((state: RootState) => state.user.isLogin);
+  const { isLogin, isPending } = useSelector((state: RootState) => state.user);
   const navigate = useNavigate();
-  const isPending = useSelector((state: RootState) => state.user.isPending);
 
   useEffect(() => {
     if (isLogin) {
@@ -24,12 +23,13 @@ export default function Account() {
     setSignup(type === "signup");
   }, [type]);
 
-  if (isPending) {
-    return <HomeLoader />;
-  }
-
   return (
     <div className="relative flex justify-center items-center min-h-[calc(100vh-45px)] px-4 py-8 overflow-hidden">
+      {isPending && (
+        <div className="bg-bg5 absolute inset-0 z-50">
+          <HomeLoader />
+        </div>
+      )}
       {/* <ConnectedNodesBackground /> */}
       <div className="w-full max-w-sm sm:max-w-md z-10 flex flex-col shadow-2xl">
         {/* Switcher tabs */}
