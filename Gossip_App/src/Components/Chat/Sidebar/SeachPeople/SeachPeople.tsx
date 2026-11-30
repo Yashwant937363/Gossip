@@ -50,8 +50,8 @@ export default function SeachPeople() {
 
   const requests = useSelector((state: RootState) => state.user.requests);
 
-  const query = search.trim();
   useEffect(() => {
+    const query = search.trim();
     if (!query) {
       setUsers([]);
       return;
