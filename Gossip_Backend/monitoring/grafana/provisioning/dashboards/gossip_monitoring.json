@@ -11,7 +11,12 @@
   "panels": [
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
       "id": 100,
       "title": "System & Node.js Health",
       "type": "row"
@@ -20,11 +25,203 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 20, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "DOWN"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "LIVE"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "DOWN",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "id": 23,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "title": "Server Status",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "up{job=\"gossip-backend\"}",
+          "legendFormat": "Status"
+        }
+      ]
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "id": 24,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "title": "Server Uptime",
+      "type": "stat",
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "time() - process_start_time_seconds{job=\"gossip-backend\"}",
+          "legendFormat": "Uptime"
+        }
+      ]
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "DOWN"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "LIVE"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "id": 25,
+      "options": {
+        "alignValue": "center",
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "auto"
+      },
+      "title": "Server Availability Timeline (LIVE vs DOWN)",
+      "type": "state-timeline",
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "up{job=\"gossip-backend\"}",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 1 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
       "id": 1,
       "title": "Node.js Process CPU Usage",
       "type": "timeseries",
@@ -45,11 +242,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 20, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
           "unit": "mbytes"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 5
+      },
       "id": 2,
       "title": "Node.js Memory Usage (RAM)",
       "type": "timeseries",
@@ -70,11 +275,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "ms"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 1 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
       "id": 3,
       "title": "Event Loop Lag",
       "type": "timeseries",
@@ -88,7 +301,12 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
       "id": 101,
       "title": "Entire Application Health & Concurrency",
       "type": "row"
@@ -97,20 +315,39 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 10 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 14
+      },
       "id": 4,
       "title": "Entire Application Error Rate (%)",
       "type": "timeseries",
@@ -126,11 +363,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "unit": "short"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 10 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 14
+      },
       "id": 5,
       "title": "Application Errors by Subsystem & Severity",
       "type": "timeseries",
@@ -146,11 +391,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 20, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
           "unit": "short"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 10 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 14
+      },
       "id": 6,
       "title": "Active Concurrent In-Flight Requests & Events",
       "type": "timeseries",
@@ -169,7 +422,12 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 18 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
       "id": 102,
       "title": "Normal HTTP Routes",
       "type": "row"
@@ -178,11 +436,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "s"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 19 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 23
+      },
       "id": 7,
       "title": "Normal Routes Latency (P90, P95, P99)",
       "type": "timeseries",
@@ -208,11 +474,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "ms"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 19 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 23
+      },
       "id": 8,
       "title": "Average Response Time by Route (ms)",
       "type": "timeseries",
@@ -228,11 +502,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "reqps"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 19 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 23
+      },
       "id": 9,
       "title": "Normal Request Throughput (RPS by Route)",
       "type": "timeseries",
@@ -248,20 +530,39 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 19 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 23
+      },
       "id": 10,
       "title": "Normal Routes Error Rate (%)",
       "type": "timeseries",
@@ -275,7 +576,12 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 27 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+      },
       "id": 103,
       "title": "AI HTTP Routes (/api/ai/*)",
       "type": "row"
@@ -284,11 +590,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "s"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 28 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 32
+      },
       "id": 11,
       "title": "AI Routes Latency (P90, P95, P99)",
       "type": "timeseries",
@@ -314,11 +628,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "ms"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 28 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 32
+      },
       "id": 12,
       "title": "AI Average Response Time by Route (ms)",
       "type": "timeseries",
@@ -334,11 +656,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "reqps"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 28 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 32
+      },
       "id": 13,
       "title": "AI Request Throughput (RPS by Route)",
       "type": "timeseries",
@@ -354,20 +684,39 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 28 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 32
+      },
       "id": 14,
       "title": "AI Routes Error Rate (%)",
       "type": "timeseries",
@@ -381,7 +730,12 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 36 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
       "id": 104,
       "title": "Socket.io Connections",
       "type": "row"
@@ -390,11 +744,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 20, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
           "unit": "short"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 37 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 41
+      },
       "id": 15,
       "title": "Active Socket Connections",
       "type": "timeseries",
@@ -410,11 +772,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "s"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 37 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 41
+      },
       "id": 16,
       "title": "Socket Handshake & Setup Latency (P90, P95, P99)",
       "type": "timeseries",
@@ -440,20 +810,39 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 37 },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 41
+      },
       "id": 17,
       "title": "Socket Connection Error Rate (%)",
       "type": "timeseries",
@@ -467,7 +856,12 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 45 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
       "id": 105,
       "title": "Socket.io Events",
       "type": "row"
@@ -476,11 +870,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "s"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 46 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 50
+      },
       "id": 18,
       "title": "Socket Events Latency (P90, P95, P99)",
       "type": "timeseries",
@@ -506,11 +908,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "ms"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 46 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 50
+      },
       "id": 19,
       "title": "Average Response Time by Event (ms)",
       "type": "timeseries",
@@ -526,11 +936,19 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 15, "lineWidth": 2 },
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
           "unit": "reqps"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 46 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 50
+      },
       "id": 20,
       "title": "Request Throughput (RPS by Event)",
       "type": "timeseries",
@@ -546,20 +964,39 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
-          "custom": { "fillOpacity": 25, "lineWidth": 2 },
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 2
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
           "unit": "percent"
         }
       },
-      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 46 },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 50
+      },
       "id": 21,
       "title": "Socket Events Error Rate (%)",
       "type": "timeseries",
@@ -573,14 +1010,24 @@
     },
     {
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 54 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 58
+      },
       "id": 106,
       "title": "Live Application Logs (Grafana Cloud Loki)",
       "type": "row"
     },
     {
       "datasource": "Loki (Grafana Cloud)",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 55 },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      },
       "id": 22,
       "title": "Live Server Logs",
       "type": "logs",
@@ -602,13 +1049,22 @@
   "refresh": "5s",
   "schemaVersion": 38,
   "style": "dark",
-  "tags": ["gossip", "prometheus", "loki"],
+  "tags": [
+    "gossip",
+    "prometheus",
+    "loki"
+  ],
   "time": {
     "from": "now-15m",
     "to": "now"
   },
   "timepicker": {
-    "refresh_intervals": ["5s", "10s", "30s", "1m"]
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m"
+    ]
   },
   "timezone": "browser",
   "title": "Gossip Backend Live Performance & Reliability",

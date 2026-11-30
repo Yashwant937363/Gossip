@@ -48,6 +48,7 @@ const wsMessagesReceived = new Counter("ws_messages_received");
 const httpSuccessRate = new Rate("http_success_rate");
 
 export const options = {
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   stages: [
     { duration: WARMUP, target: Math.max(1, Math.round(VUS * 0.4)) },
     { duration: SURGE, target: Math.max(1, Math.round(VUS * 0.75)) },

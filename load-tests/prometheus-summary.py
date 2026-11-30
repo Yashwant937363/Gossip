@@ -109,14 +109,21 @@ def main() -> None:
             f'histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{{{job_sel}}}[{w}]))) * 1000',
         )
     }
+    http_p99 = {
+        r["metric"].get("route", ""): r["value"][1]
+        for r in query_prom(
+            args.url,
+            f'histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket{{{job_sel}}}[{w}]))) * 1000',
+        )
+    }
 
     if not http_counts:
         print("  (no HTTP traffic in window)")
     else:
         print(
-            f"  {'METHOD':<7} {'ROUTE':<26} {'STATUS':<7} {'COUNT':>7} {'AVG':>10} {'P50':>10} {'P95':>10}"
+            f"  {'METHOD':<7} {'ROUTE':<30} {'STATUS':<7} {'COUNT':>7} {'AVG':>10} {'P50':>10} {'P95':>10} {'P99':>10}"
         )
-        print(f"  {'-' * 81}")
+        print(f"  {'-' * 96}")
         for item in sorted(
             http_counts, key=lambda x: float(x["value"][1]), reverse=True
         ):
@@ -126,11 +133,12 @@ def main() -> None:
             if cnt < 0.5:
                 continue
             print(
-                f"  {m.get('method', '?'):<7} {route:<26} {m.get('status_code', '?'):<7} "
+                f"  {m.get('method', '?'):<7} {route:<30} {m.get('status_code', '?'):<7} "
                 f"{cnt:>7.0f} "
                 f"{fmt_val(http_avgs.get(route, 'nan'), 'ms'):>10} "
                 f"{fmt_val(http_p50.get(route, 'nan'), 'ms'):>10} "
-                f"{fmt_val(http_p95.get(route, 'nan'), 'ms'):>10}"
+                f"{fmt_val(http_p95.get(route, 'nan'), 'ms'):>10} "
+                f"{fmt_val(http_p99.get(route, 'nan'), 'ms'):>10}"
             )
 
     # 3. Socket Handshake & Setup Latency
