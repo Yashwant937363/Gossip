@@ -22,13 +22,11 @@ const chatSchema = new Schema<IChat>(
       type: String,
       ref: "User",
       required: true,
-      index: true,
     },
     receiverUid: {
       type: String,
       ref: "User",
       required: true,
-      index: true,
     },
     text: {
       type: String,
@@ -50,6 +48,10 @@ const chatSchema = new Schema<IChat>(
   },
   { timestamps: true },
 );
+chatSchema.index({ senderUid: 1, createdAt: 1 });
+chatSchema.index({ receiverUid: 1, createdAt: 1 });
+chatSchema.index({ receiverUid: 1, seen: 1 });
+chatSchema.index({ senderUid: 1, receiverUid: 1, seen: 1 });
 
 const Chat = mongoose.model("Chat", chatSchema);
 export type ChatType = HydratedDocument<IChat>;

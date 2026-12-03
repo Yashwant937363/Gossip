@@ -51,6 +51,7 @@ const userSchema = new Schema<IUserDocument>(
     username: {
       type: String,
       required: true,
+      index: true,
     },
     firstname: {
       type: String,

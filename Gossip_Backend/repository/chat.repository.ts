@@ -20,7 +20,10 @@ export async function markMessagesAsSeen(
   senderUid: string,
   receiverUid: string,
 ) {
-  return await Chat.updateMany({ senderUid, receiverUid }, { seen: true });
+  return await Chat.updateMany(
+    { senderUid, receiverUid, seen: { $ne: true } },
+    { seen: true },
+  );
 }
 
 export async function markDeliveredMessages(receiverUid: string) {

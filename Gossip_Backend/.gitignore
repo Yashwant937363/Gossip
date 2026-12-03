@@ -24,3 +24,5 @@ yarn-error.log*
 *.log
 logs/
 .env
+
+/performance-test
