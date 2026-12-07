@@ -145,6 +145,7 @@ async function startServer(): Promise<void> {
   } catch (error) {
     logger.error({ err: error }, "Failed to start server");
     logger.flush?.();
+    console.error("Failed to start server:", error);
     process.exit(1);
   }
 }

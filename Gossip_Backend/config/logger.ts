@@ -20,6 +20,14 @@ const targets: pino.TransportTargetOptions[] = [
   },
 ];
 
+if (process.env.NODE_ENV !== "test") {
+  targets.push({
+    target: "pino/file",
+    level: env.logLevel,
+    options: { destination: 1 },
+  });
+}
+
 if (hasLokiConfig && process.env.NODE_ENV !== "test") {
   targets.push({
     target: "pino-loki",
