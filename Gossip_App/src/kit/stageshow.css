@@ -1,0 +1,18 @@
+/* Stageshow kit: styles for the active kit subset. */
+
+@import './stage.css';
+@import './keys.css';
+@import './cursor.css';
+@import './window.css';
+@import './motion/Roll.css';
+@import './motion/Count.css';
+@import './motion/Collapse.css';
+@import './motion/States.css';
+@import './parts/Avatar.css';
+@import './parts/Icon.css';
+@import './parts/Row.css';
+@import './parts/Card.css';
+@import './controls/Field.css';
+@import './controls/Segmented.css';
+@import './controls/Badge.css';
+@import './controls/Button.css';

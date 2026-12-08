@@ -4,7 +4,6 @@ import SignIn from "./SignIn/SignIn";
 import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import HomeLoader from "../Chat/HomeLoader/HomeLoader";
-import ConnectedNodesBackground from "./ConnectedNodesBackground";
 import { RootState } from "../../store/store";
 
 export default function Account() {
@@ -30,7 +29,6 @@ export default function Account() {
           <HomeLoader />
         </div>
       )}
-      {/* <ConnectedNodesBackground /> */}
       <div className="w-full max-w-sm sm:max-w-md z-10 flex flex-col shadow-2xl">
         {/* Switcher tabs */}
         <div className="flex w-full rounded-t-2xl overflow-hidden bg-slate-800 backdrop-blur-md border border-b-0 border-bg20">

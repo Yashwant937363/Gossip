@@ -5,6 +5,7 @@ import "./index.css";
 import { Provider } from "react-redux";
 import { store } from "./store/store";
 import AgoraRTC, { AgoraRTCProvider } from "agora-rtc-react";
+import { Agentation } from "agentation";
 
 const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
 
@@ -15,8 +16,11 @@ if (rootElement) {
       <React.StrictMode>
         <AgoraRTCProvider client={client}>
           <App />
+          {import.meta.env.DEV && (
+            <Agentation endpoint="http://localhost:4747" />
+          )}
         </AgoraRTCProvider>
       </React.StrictMode>
-    </Provider>
+    </Provider>,
   );
 }
