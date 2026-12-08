@@ -26,6 +26,10 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: 45px;
+  }
+
   body {
     color: var(--text-color);
     background-color: color-mix(in srgb, grey 5%, var(--theme-mode));

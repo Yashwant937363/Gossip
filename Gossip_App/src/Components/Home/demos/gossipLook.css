@@ -44,7 +44,7 @@
 /* ---------------- Hero Demo (Corner Bleed + Summary Satellite) ---------------- */
 
 .gh-stage .ss-stage {
-  --gutter: 24px;
+  --gutter: 0px;
   overflow: hidden;
   border-radius: 18px;
   background: transparent;
@@ -52,22 +52,22 @@
 
 .gh-window {
   position: absolute;
-  top: var(--gutter);
-  left: var(--gutter);
-  width: 684px;
-  height: 390px;
+  top: 8px;
+  left: 0;
+  width: 708px;
+  height: 396px;
   box-shadow: var(--ss-shadow-hero);
 }
 
 .gh-stage .ss-stage[data-layout="compact"] {
-  --gutter: 16px;
+  --gutter: 0px;
 }
 
 .gh-stage .ss-stage[data-layout="compact"] .gh-window {
-  top: var(--gutter);
-  left: var(--gutter);
-  width: 368px;
-  height: 376px;
+  top: 4px;
+  left: 0;
+  width: 380px;
+  height: 378px;
 }
 
 .gh-sidebar {
@@ -95,15 +95,21 @@
 .gh-thread-wrap {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   height: 100%;
-  padding: 14px 44px 16px 16px;
+  padding: 14px 44px 48px 16px;
   gap: 12px;
+}
+
+.gh-stage .ss-stage[data-layout="compact"] .gh-thread-wrap {
+  padding: 12px 38px 36px 14px;
 }
 
 .gh-msg-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1;
 }
 
 .gh-msg-row {
@@ -179,12 +185,12 @@
   border: 1px solid var(--ss-line);
 }
 
-/* Summary Satellite Card straddling the bottom-left / sidebar edge */
+/* Summary Satellite Card straddling the lower-left sidebar edge */
 .gh-satellite {
   position: absolute;
-  left: 12px;
+  left: 8px;
   bottom: 18px;
-  width: 244px;
+  width: 196px;
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--ss-raised);
@@ -205,8 +211,8 @@
 
 .gh-stage .ss-stage[data-layout="compact"] .gh-satellite {
   left: 10px;
-  bottom: 14px;
-  width: 224px;
+  bottom: 74px;
+  width: 214px;
 }
 
 .gh-sat-head {
