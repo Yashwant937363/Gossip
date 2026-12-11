@@ -1,12 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MessageFormat, SUMMARIZATION_FORMATS } from "@gossip/shared";
-import connectDatabase, { disconnectDatabase } from "../config/database.js";
+import { MessageFormat, type MessageType, SUMMARIZATION_FORMATS } from "@gossip/shared";
+import connectDatabase, {
+  disconnectDatabase,
+  prisma,
+} from "../config/database.js";
 import { env } from "../config/env.js";
-import Chat from "../models/chat.model.js";
-import { Friend } from "../models/friend.model.js";
-import User from "../models/user.model.js";
 import { getHash } from "../services/bcrypt.service.js";
 import { generateToken } from "../services/jwt.service.js";
 import type { JWTPayload } from "../types/auth.types.js";
@@ -131,18 +131,11 @@ function buildFriendshipGraph(
 }
 
 async function clearPreviousLoadTestData(): Promise<void> {
-  const ltUidRegex = /^L[0-9a-z]{4}$/;
-  const [userRes, friendRes, chatRes] = await Promise.all([
-    User.deleteMany({ uid: ltUidRegex }),
-    Friend.deleteMany({
-      $or: [{ user1: ltUidRegex }, { user2: ltUidRegex }],
-    }),
-    Chat.deleteMany({
-      $or: [{ senderUid: ltUidRegex }, { receiverUid: ltUidRegex }],
-    }),
-  ]);
+  const userRes = await prisma.user.deleteMany({
+    where: { email: { endsWith: "@loadtest.gossip.com" } },
+  });
   console.log(
-    `Cleared previous load-test data: ${userRes.deletedCount} users, ${friendRes.deletedCount} friendships, ${chatRes.deletedCount} chats`,
+    `Cleared previous load-test data: ${userRes.count} users (cascaded settings, friendships, and chats)`,
   );
 }
 
@@ -150,8 +143,10 @@ async function seed(): Promise<void> {
   const cfg = parseArgs(process.argv.slice(2));
   console.log("Seed configuration:", cfg);
 
-  if (!cfg.dryRun && (!env.dbUrl || !env.jwtSecret)) {
-    throw new Error("DATABASE and JWT_SECRET must be configured in Gossip_Backend/.env");
+  if (!cfg.dryRun && (!env.databaseUrl || !env.jwtSecret)) {
+    throw new Error(
+      "DATABASE_URL and JWT_SECRET must be configured in Gossip_Backend/.env",
+    );
   }
 
   const uids = Array.from({ length: cfg.users }, (_, i) => makeLoadTestUid(i));
@@ -172,7 +167,7 @@ async function seed(): Promise<void> {
     return;
   }
 
-  await connectDatabase(env.dbUrl);
+  await connectDatabase();
 
   try {
     if (cfg.clear) {
@@ -186,6 +181,7 @@ async function seed(): Promise<void> {
     for (let start = 0; start < cfg.users; start += cfg.batchSize) {
       const end = Math.min(start + cfg.batchSize, cfg.users);
       const userBatch = [];
+      const settingsBatch = [];
 
       for (let i = start; i < end; i++) {
         const uid = uids[i];
@@ -195,61 +191,69 @@ async function seed(): Promise<void> {
           : "original";
         const format =
           SUMMARIZATION_FORMATS[i % SUMMARIZATION_FORMATS.length];
+        const username = `lt_user_${i}`;
+        const email = `lt_user_${i}@loadtest.gossip.com`;
 
         userBatch.push({
-          username: `lt_user_${i}`,
+          uid,
+          username,
           firstname: "Load",
           lastname: `User${i}`,
-          email: `lt_user_${i}@loadtest.gossip.com`,
-          uid,
+          email,
           profile: "",
           password: sharedPasswordHash,
-          settings: {
-            translation: {
-              language,
-              alwaysTranslate,
-            },
-            summarization: {
-              format,
-            },
-          },
+        });
+        settingsBatch.push({
+          userUid: uid,
+          translationLanguage: language,
+          alwaysTranslate,
+          summarizationFormat: format,
+        });
+
+        const token = generateToken<JWTPayload>({ id: uid, uid });
+        exportedUsers.push({
+          uid,
+          username,
+          email,
+          token,
+          alwaysTranslate,
+          language,
+          friends: adj.get(uid) || [],
         });
       }
 
-      const inserted = await User.insertMany(userBatch, { ordered: false });
-      for (const doc of inserted) {
-        const token = generateToken<JWTPayload>({
-          id: doc._id.toString(),
-          uid: doc.uid,
-        });
-        exportedUsers.push({
-          uid: doc.uid,
-          username: doc.username,
-          email: doc.email,
-          token,
-          alwaysTranslate: doc.settings.translation.alwaysTranslate,
-          language: doc.settings.translation.language,
-          friends: adj.get(doc.uid) || [],
-        });
-      }
+      await prisma.user.createMany({ data: userBatch, skipDuplicates: true });
+      await prisma.userSettings.createMany({
+        data: settingsBatch,
+        skipDuplicates: true,
+      });
       console.log(`  Users inserted: ${end}/${cfg.users}`);
     }
 
     console.log("Inserting friendships...");
-    const now = new Date();
     for (let start = 0; start < edges.length; start += cfg.batchSize) {
       const end = Math.min(start + cfg.batchSize, edges.length);
       const friendBatch = edges.slice(start, end).map((e) => ({
-        ...e,
-        createdAt: now,
-        updatedAt: now,
+        user1Uid: e.user1,
+        user2Uid: e.user2,
       }));
-      await Friend.collection.insertMany(friendBatch, { ordered: false });
+      await prisma.friendship.createMany({
+        data: friendBatch,
+        skipDuplicates: true,
+      });
     }
     console.log(`  Friendships inserted: ${edges.length}`);
 
     console.log("Inserting historical chat messages (streamed batches)...");
-    let chatBatch: Array<Record<string, unknown>> = [];
+    let chatBatch: Array<{
+      senderUid: string;
+      receiverUid: string;
+      text: string;
+      seen: boolean;
+      type: MessageType;
+      createdAt: Date;
+      updatedAt: Date;
+    }> = [];
     let totalChats = 0;
     const baseTimeMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
@@ -268,13 +272,12 @@ async function seed(): Promise<void> {
           text: SAMPLE_MESSAGES[(m + eIdx) % SAMPLE_MESSAGES.length],
           seen: isLast ? false : true,
           type: MessageFormat.Text,
-          translatedText: [],
           createdAt: ts,
           updatedAt: ts,
         });
 
         if (chatBatch.length >= cfg.batchSize) {
-          await Chat.collection.insertMany(chatBatch, { ordered: false });
+          await prisma.chat.createMany({ data: chatBatch });
           totalChats += chatBatch.length;
           chatBatch = [];
           if (totalChats % 100_000 === 0) {
@@ -285,7 +288,7 @@ async function seed(): Promise<void> {
     }
 
     if (chatBatch.length > 0) {
-      await Chat.collection.insertMany(chatBatch, { ordered: false });
+      await prisma.chat.createMany({ data: chatBatch });
       totalChats += chatBatch.length;
     }
     console.log(`  Total chats inserted: ${totalChats.toLocaleString()}`);
