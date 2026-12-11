@@ -1,85 +1,158 @@
-import { SummarizationFormat } from "@gossip/shared";
-import User, { IUserDocument } from "../models/user.model.js";
+import type { SummarizationFormat, UserSettings } from "@gossip/shared";
+import { prisma } from "../config/database.js";
+import type { UserSettingsModel } from "../generated/prisma/models.js";
 import { UserNotFoundError } from "../errors/index.js";
 
-export async function findUserById(id: string) {
-  const user = await User.findById(id);
-  if (!user) throw new UserNotFoundError();
-  return user;
-}
-
-export async function findUserByEmail(email: string) {
-  return await User.findOne({ email });
+function toSharedUserSettings(
+  settings: UserSettingsModel | null | undefined,
+): UserSettings {
+  return {
+    translation: {
+      language: settings?.translationLanguage ?? "original",
+      alwaysTranslate: settings?.alwaysTranslate ?? false,
+    },
+    summarization: {
+      format: (settings?.summarizationFormat ?? "paragraph") as SummarizationFormat,
+    },
+  };
 }
 
 export async function findUserByUid(uid: string) {
-  const user = await User.findOne({ uid });
+  const user = await prisma.user.findUnique({
+    where: { uid },
+    include: { settings: true },
+  });
   if (!user) throw new UserNotFoundError();
-  return user;
+  return {
+    ...user,
+    settings: toSharedUserSettings(user.settings),
+  };
+}
+
+export async function findUserSettingsByUid(uid: string): Promise<UserSettings> {
+  const settings = await prisma.userSettings.findUnique({
+    where: { userUid: uid },
+  });
+  if (!settings) throw new UserNotFoundError();
+  return toSharedUserSettings(settings);
+}
+
+export async function findUserByEmail(email: string) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { settings: true },
+  });
+  if (!user) return null;
+  return {
+    ...user,
+    settings: toSharedUserSettings(user.settings),
+  };
+}
+
+export async function emailExists(email: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { uid: true },
+  });
+  return Boolean(user);
 }
 
 export async function findUsersByUids(uids: string[]) {
   if (uids.length === 0) return [];
-  return await User.find(
-    { uid: { $in: uids } },
-    { uid: 1, profile: 1, username: 1, _id: 0 },
-  ).lean();
+  return await prisma.user.findMany({
+    where: { uid: { in: uids } },
+    select: { uid: true, profile: true, username: true },
+  });
 }
 
-export type CreateUserInput = Omit<
-  IUserDocument,
-  "_id" | "createdAt" | "updatedAt" | "settings" | keyof Document
-> & {
-  settings?: IUserDocument["settings"]; // Make settings optional at creation time
-};
+export interface CreateUserInput {
+  uid: string;
+  username: string;
+  firstname?: string;
+  lastname?: string;
+  email: string;
+  profile?: string;
+  password: string;
+  settings?: Partial<UserSettings>;
+}
 
 export async function createUser(userData: CreateUserInput) {
-  return await User.create(userData);
+  const user = await prisma.user.create({
+    data: {
+      uid: userData.uid,
+      username: userData.username,
+      firstname: userData.firstname ?? "",
+      lastname: userData.lastname ?? "",
+      email: userData.email,
+      profile: userData.profile ?? "",
+      password: userData.password,
+      settings: {
+        create: {
+          translationLanguage:
+            userData.settings?.translation?.language ?? "original",
+          alwaysTranslate:
+            userData.settings?.translation?.alwaysTranslate ?? false,
+          summarizationFormat:
+            userData.settings?.summarization?.format ?? "paragraph",
+        },
+      },
+    },
+    include: { settings: true },
+  });
+  return {
+    ...user,
+    settings: toSharedUserSettings(user.settings),
+  };
 }
 
-export async function searchUsers(query: string, excludeUserId?: string) {
+export async function searchUsers(query: string, excludeUid?: string) {
   const trimmed = query.trim();
-  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return await User.find({
-    ...(excludeUserId ? { _id: { $ne: excludeUserId } } : {}),
-    $or: [
-      { uid: { $regex: escaped, $options: "i" } },
-      { username: { $regex: escaped, $options: "i" } },
-      { firstname: { $regex: escaped, $options: "i" } },
-      { lastname: { $regex: escaped, $options: "i" } },
-    ],
-  })
-    .select({ uid: 1, username: 1, profile: 1, _id: 0 })
-    .lean()
-    .limit(5);
+  if (!trimmed) return [];
+
+  return await prisma.user.findMany({
+    where: {
+      ...(excludeUid ? { uid: { not: excludeUid } } : {}),
+      OR: [
+        { uid: { contains: trimmed, mode: "insensitive" } },
+        { username: { contains: trimmed, mode: "insensitive" } },
+        { firstname: { contains: trimmed, mode: "insensitive" } },
+        { lastname: { contains: trimmed, mode: "insensitive" } },
+      ],
+    },
+    select: { uid: true, username: true, profile: true },
+    take: 5,
+  });
 }
 
-export async function updateTranslationLanguage(id: string, language: string) {
-  return await User.findByIdAndUpdate(
-    id,
-    { $set: { "settings.translation.language": language } },
-    { new: true },
-  );
+export async function updateTranslationLanguage(
+  uid: string,
+  language: string,
+): Promise<UserSettings> {
+  const updated = await prisma.userSettings.update({
+    where: { userUid: uid },
+    data: { translationLanguage: language },
+  });
+  return toSharedUserSettings(updated);
 }
 
 export async function updateAlwaysTranslate(
-  id: string,
+  uid: string,
   alwaysTranslate: boolean,
-) {
-  return await User.findByIdAndUpdate(
-    id,
-    { $set: { "settings.translation.alwaysTranslate": alwaysTranslate } },
-    { new: true },
-  );
+): Promise<UserSettings> {
+  const updated = await prisma.userSettings.update({
+    where: { userUid: uid },
+    data: { alwaysTranslate },
+  });
+  return toSharedUserSettings(updated);
 }
 
 export async function updateSummarizationFormat(
-  id: string,
+  uid: string,
   format: SummarizationFormat,
-) {
-  return await User.findByIdAndUpdate(
-    id,
-    { $set: { "settings.summarization.format": format } },
-    { new: true },
-  );
+): Promise<UserSettings> {
+  const updated = await prisma.userSettings.update({
+    where: { userUid: uid },
+    data: { summarizationFormat: format },
+  });
+  return toSharedUserSettings(updated);
 }

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 
 vi.mock("../repository/user.repository.js", () => ({
+  emailExists: vi.fn(),
   findUserByEmail: vi.fn(),
-  findUserById: vi.fn(),
+  findUserByUid: vi.fn(),
   createUser: vi.fn(),
 }));
 
@@ -28,7 +29,7 @@ import {
 } from "./auth.controller.js";
 import {
   createUser,
-  findUserByEmail,
+  emailExists,
 } from "../repository/user.repository.js";
 import { sendEmailOtp } from "../services/email.service.js";
 import { otpStore } from "../store/otpStore.js";
@@ -56,7 +57,7 @@ describe("Auth OTP & Signup Controllers", () => {
 
   describe("sendEmailOtpController", () => {
     it("throws EmailAlreadyExistsError if email is already registered", async () => {
-      vi.mocked(findUserByEmail).mockResolvedValueOnce({ id: "u1" } as never);
+      vi.mocked(emailExists).mockResolvedValueOnce(true);
       const req = {
         body: { email: "User@Example.com" },
         log: { info: vi.fn() },
@@ -65,13 +66,13 @@ describe("Auth OTP & Signup Controllers", () => {
 
       await sendEmailOtpController(req, res, next);
 
-      expect(findUserByEmail).toHaveBeenCalledWith("user@example.com");
+      expect(emailExists).toHaveBeenCalledWith("user@example.com");
       expect(sendEmailOtp).not.toHaveBeenCalled();
       expect(next).toHaveBeenCalledWith(expect.any(EmailAlreadyExistsError));
     });
 
     it("stores OTP and sends email when email is not registered", async () => {
-      vi.mocked(findUserByEmail).mockResolvedValueOnce(null as never);
+      vi.mocked(emailExists).mockResolvedValueOnce(false);
       const req = {
         body: { email: "User@Example.com" },
         log: { info: vi.fn() },
@@ -127,9 +128,8 @@ describe("Auth OTP & Signup Controllers", () => {
     it("creates user with verifiedEmail and consumes sessionId", async () => {
       const sessionId =
         emailVerificationSessionStore.createSession("user@example.com");
-      vi.mocked(findUserByEmail).mockResolvedValueOnce(null as never);
+      vi.mocked(emailExists).mockResolvedValueOnce(false);
       vi.mocked(createUser).mockResolvedValueOnce({
-        id: "user-1",
         uid: "abc12",
       } as never);
 

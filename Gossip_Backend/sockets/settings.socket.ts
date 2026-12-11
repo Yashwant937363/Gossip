@@ -1,4 +1,3 @@
-import { UserNotFoundError } from "../errors/index.js";
 import { authSocket } from "../middlewares/authSocket.middleware.js";
 import {
   updateAlwaysTranslate,
@@ -22,61 +21,37 @@ export default function registerSettingsHandlers(
   const changeLanguage: ClientHandler<
     ClientToServerEvents.ChangeLanguage
   > = async ({ language }, ack) => {
-    const id = socket.data.id;
     const uid = socket.data.uid;
 
-    const updatedUser = await updateTranslationLanguage(id, language);
+    const updatedSettings = await updateTranslationLanguage(uid, language);
 
-    if (updatedUser) {
-      socket.data.log.info("Translation Language Changed");
-      usersStore.updateTranslationSettings(
-        uid,
-        updatedUser.settings.translation,
-      );
-      ack(socketSuccess({ language }));
-    } else {
-      throw new UserNotFoundError("User Not Found: Please Refresh the Page");
-    }
+    socket.data.log.info("Translation Language Changed");
+    usersStore.updateTranslationSettings(uid, updatedSettings.translation);
+    ack(socketSuccess({ language }));
   };
 
   const changeAlwaysTranslate: ClientHandler<
     ClientToServerEvents.ChangeAlwaysTranslate
   > = async ({ alwaysTranslate }, ack) => {
-    const id = socket.data.id;
     const uid = socket.data.uid;
 
-    const updatedUser = await updateAlwaysTranslate(id, alwaysTranslate);
+    const updatedSettings = await updateAlwaysTranslate(uid, alwaysTranslate);
 
-    if (updatedUser) {
-      socket.data.log.info("Always Translation Settings Changed");
-      usersStore.updateTranslationSettings(
-        uid,
-        updatedUser.settings.translation,
-      );
-      ack(socketSuccess({ alwaysTranslate }));
-    } else {
-      throw new UserNotFoundError("User Not Found: Please Refresh the Page");
-    }
+    socket.data.log.info("Always Translation Settings Changed");
+    usersStore.updateTranslationSettings(uid, updatedSettings.translation);
+    ack(socketSuccess({ alwaysTranslate }));
   };
 
   const changeSummarizationFormat: ClientHandler<
     ClientToServerEvents.ChangeSummarizationFormat
   > = async ({ format }, ack) => {
-    const id = socket.data.id;
     const uid = socket.data.uid;
 
-    const updatedUser = await updateSummarizationFormat(id, format);
+    const updatedSettings = await updateSummarizationFormat(uid, format);
 
-    if (updatedUser) {
-      socket.data.log.info("Summarization Settings Changed");
-      usersStore.updateSummarizationSettings(
-        uid,
-        updatedUser.settings.summarization as any,
-      );
-      ack(socketSuccess({ format }));
-    } else {
-      throw new UserNotFoundError("User Not Found: Please Refresh the Page");
-    }
+    socket.data.log.info("Summarization Settings Changed");
+    usersStore.updateSummarizationSettings(uid, updatedSettings.summarization);
+    ack(socketSuccess({ format }));
   };
 
   onSocketEvent(socket, ClientToServerEvents.ChangeLanguage, changeLanguage);

@@ -16,7 +16,7 @@ import {
 
 describe("Socket Connection Metrics", () => {
   const mockVerifyToken = vi.spyOn(jwtService, "verifyToken");
-  const mockFindById = vi.spyOn(userRepository, "findUserById");
+  const mockFindByUid = vi.spyOn(userRepository, "findUserByUid");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,8 +60,8 @@ describe("Socket Connection Metrics", () => {
       data: {},
     };
     const next = vi.fn();
-    mockVerifyToken.mockReturnValue({ id: "missing-user" });
-    mockFindById.mockResolvedValue(null as any);
+    mockVerifyToken.mockReturnValue({ id: "missing-user", uid: "u0000" });
+    mockFindByUid.mockResolvedValue(null as any);
 
     await authSocket(socket, next);
 
@@ -90,9 +90,8 @@ describe("Socket Connection Metrics", () => {
       data: {},
     };
     const next = vi.fn();
-    mockVerifyToken.mockReturnValue({ id: "user-1" });
-    mockFindById.mockResolvedValue({
-      _id: { toString: () => "user-1" },
+    mockVerifyToken.mockReturnValue({ id: "u1234", uid: "u1234" });
+    mockFindByUid.mockResolvedValue({
       uid: "u1234",
       profile: "",
       username: "Alice",

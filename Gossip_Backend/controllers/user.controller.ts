@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import {
   searchUsers as searchUsersInDb,
-  findUserById,
   findUsersByUids,
 } from "../repository/user.repository.js";
 import { getPendingRequestsForUser } from "../repository/friend-request.repository.js";
@@ -20,8 +19,8 @@ export const searchUsers = async (
       return res.status(400).json({ error: "Search query is required" });
     }
 
-    const users = await searchUsersInDb(query, res.locals.id);
-    req.log.info({ userid: res.locals.id }, "Sucess Search Users");
+    const users = await searchUsersInDb(query, res.locals.uid);
+    req.log.info({ userid: res.locals.uid }, "Sucess Search Users");
     return res.status(200).json({ users });
   } catch (error) {
     next(error);
@@ -30,19 +29,18 @@ export const searchUsers = async (
 
 export const getPendingFriendRequests = async (
   req: Request,
-  res: Response,
+  res: Response<any, JWTPayload>,
   next: NextFunction,
 ) => {
   try {
-    const user = await findUserById(res.locals.id);
-    const pending = await getPendingRequestsForUser(user.uid);
+    const pending = await getPendingRequestsForUser(res.locals.uid);
     if (pending.length === 0) {
       return res.status(200).json({ requests: [] });
     }
     const senderUids = pending.map((r) => r.senderUid);
     const users = await findUsersByUids(senderUids);
     req.log?.info?.(
-      { userid: res.locals.id, count: users.length },
+      { userid: res.locals.uid, count: users.length },
       "Fetched pending friend requests",
     );
     return res.status(200).json({ requests: users });

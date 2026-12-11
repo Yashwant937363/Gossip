@@ -1,8 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import {
   createUser,
+  emailExists,
   findUserByEmail,
-  findUserById,
+  findUserByUid,
 } from "../repository/user.repository.js";
 import { nanoid } from "nanoid";
 import {
@@ -34,7 +35,7 @@ export const getUser = async (
   next: NextFunction,
 ) => {
   try {
-    const user = await findUserById(res.locals.id);
+    const user = await findUserByUid(res.locals.uid);
 
     return res.status(200).json({
       msg: "Sussessfully Login",
@@ -75,7 +76,7 @@ export const signupUser = async (
       req.body.email,
     );
 
-    const existingUser = await findUserByEmail(verifiedEmail);
+    const existingUser = await emailExists(verifiedEmail);
     if (existingUser) {
       throw new EmailAlreadyExistsError();
     }
@@ -98,10 +99,10 @@ export const signupUser = async (
     });
     emailVerificationSessionStore.consumeSession(verificationSessionId);
     const authtoken = generateToken<JWTPayload>({
-      id: newUser.id,
+      id: newUser.uid,
       uid: newUser.uid,
     });
-    req.log.info({ id: newUser.id }, "User Created Successfully");
+    req.log.info({ uid: newUser.uid }, "User Created Successfully");
     res.status(201).json({ authtoken: authtoken, uid: newUser.uid });
   } catch (error) {
     next(error);
@@ -127,10 +128,10 @@ export const signinUser = async (
     }
 
     const authtoken = generateToken<JWTPayload>({
-      id: user.id,
+      id: user.uid,
       uid: user.uid,
     });
-    req.log.info({ id: user.id }, "Login Successful");
+    req.log.info({ uid: user.uid }, "Login Successful");
     res.status(200).json({
       authtoken,
       msg: "Login Successful",
@@ -152,7 +153,7 @@ export const sendEmailOtpController = async (
 ) => {
   try {
     const normalizedEmail = req.body.email.trim().toLowerCase();
-    const existingUser = await findUserByEmail(normalizedEmail);
+    const existingUser = await emailExists(normalizedEmail);
     if (existingUser) {
       throw new EmailAlreadyExistsError("this email is already exits");
     }

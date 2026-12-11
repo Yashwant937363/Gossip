@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as jwtService from "../services/jwt.service.js";
 import * as userRepository from "../repository/user.repository.js";
-import User from "../models/user.model.js";
 import type { JWTPayload } from "../types/auth.types.js";
 import { authSocket } from "./authSocket.middleware.js";
 
@@ -21,7 +20,6 @@ describe("authSocket", () => {
 
   // Mock data
   const user: any = {
-    _id: "some-id",
     uid: "abcde",
     profile: "fake-profile-pic-url",
     username: "testuser",
@@ -29,13 +27,13 @@ describe("authSocket", () => {
   };
 
   const jwtPayload: JWTPayload = {
-    id: "some-id",
+    id: "abcde",
     uid: "abcde",
   };
 
   // Spies
   const mockVerifyToken = vi.spyOn(jwtService, "verifyToken");
-  const mockFindById = vi.spyOn(userRepository, "findUserById");
+  const mockFindByUid = vi.spyOn(userRepository, "findUserByUid");
 
   beforeEach(() => {
     socket = {
@@ -54,14 +52,14 @@ describe("authSocket", () => {
 
   it("should authenticate successfully, attach user information to socket.data and call next()", async () => {
     mockVerifyToken.mockReturnValue(jwtPayload);
-    mockFindById.mockResolvedValue(user);
+    mockFindByUid.mockResolvedValue(user);
 
     await authSocket(socket, next);
 
     expect(mockVerifyToken).toHaveBeenCalledWith("valid-token");
-    expect(mockFindById).toHaveBeenCalledWith("some-id");
+    expect(mockFindByUid).toHaveBeenCalledWith("abcde");
 
-    expect(socket.data.id).toBe("some-id");
+    expect(socket.data.id).toBe("abcde");
     expect(socket.data.uid).toBe("abcde");
     expect(socket.data.user).toEqual({
       online: true,
@@ -91,7 +89,7 @@ describe("authSocket", () => {
     );
 
     expect(mockVerifyToken).not.toHaveBeenCalled();
-    expect(mockFindById).not.toHaveBeenCalled();
+    expect(mockFindByUid).not.toHaveBeenCalled();
   });
   it.each([
     ["invalid", "InvalidFormatToken"],
@@ -113,7 +111,7 @@ describe("authSocket", () => {
       );
 
       expect(mockVerifyToken).not.toHaveBeenCalled();
-      expect(mockFindById).not.toHaveBeenCalled();
+      expect(mockFindByUid).not.toHaveBeenCalled();
     },
   );
 
@@ -130,7 +128,7 @@ describe("authSocket", () => {
     );
 
     expect(mockVerifyToken).not.toHaveBeenCalled();
-    expect(mockFindById).not.toHaveBeenCalled();
+    expect(mockFindByUid).not.toHaveBeenCalled();
   });
 
   it("should call next(error) when token payload is invalid", async () => {
@@ -147,16 +145,16 @@ describe("authSocket", () => {
       }),
     );
 
-    expect(mockFindById).not.toHaveBeenCalled();
+    expect(mockFindByUid).not.toHaveBeenCalled();
   });
 
   it("should call next(error) when user is not found", async () => {
     mockVerifyToken.mockReturnValue(jwtPayload);
-    mockFindById.mockResolvedValue(null as any);
+    mockFindByUid.mockResolvedValue(null as any);
 
     await authSocket(socket, next);
 
-    expect(mockFindById).toHaveBeenCalledWith("some-id");
+    expect(mockFindByUid).toHaveBeenCalledWith("abcde");
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledWith(
@@ -180,13 +178,13 @@ describe("authSocket", () => {
       }),
     );
 
-    expect(mockFindById).not.toHaveBeenCalled();
+    expect(mockFindByUid).not.toHaveBeenCalled();
   });
 
   it("should call next(error) when database lookup throws an error", async () => {
     mockVerifyToken.mockReturnValue(jwtPayload);
 
-    mockFindById.mockImplementation(() => {
+    mockFindByUid.mockImplementation(() => {
       throw new Error("Database error");
     });
 
