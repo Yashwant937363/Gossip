@@ -35,7 +35,11 @@ export default function SendChat({
         whileInView={{ opacity: 1, x: 0 }}
         viewport={{ once: true }}
         onClick={onImageClick}
-        className={`max-w-[80%] sm:max-w-[70%] p-2 flex-wrap justify-end rounded-2xl bg-themeColor text-themeMode shadow-md text-sm leading-relaxed flex gap-1   ${
+        style={{
+          backgroundColor: "var(--sent-bubble-bg)",
+          borderColor: "var(--sent-bubble-border)",
+        }}
+        className={`max-w-[80%] sm:max-w-[70%] p-2 flex-wrap justify-end rounded-2xl border text-oppositeThemeMode shadow-sm text-sm leading-relaxed flex gap-1   ${
           position === "first"
             ? "rounded-br-sm"
             : position === "last"
@@ -53,14 +57,23 @@ export default function SendChat({
           />
         )}
 
-        <div className="flex items-center justify-end gap-1 text-[10px] opacity-75 self-end">
-          <span className="text-{0.1rem}">{formatTime(time)}</span>
+        <div className="flex items-center justify-end gap-1 text-[10px] self-end">
+          <span className="text-[10px] opacity-65">{formatTime(time)}</span>
           {status === true ? (
-            <CheckAll className="text-sm font-bold text-sky-400" />
+            <CheckAll
+              className="text-sm font-bold text-sky-700 dark:text-sky-400"
+              aria-label="Read"
+            />
           ) : status === false ? (
-            <CheckAll className="text-sm font-bold opacity-80" />
+            <CheckAll
+              className="text-sm font-bold opacity-55"
+              aria-label="Delivered"
+            />
           ) : (
-            <Check className="text-sm font-bold opacity-80" />
+            <Check
+              className="text-sm font-bold opacity-55"
+              aria-label="Sent"
+            />
           )}
         </div>
       </motion.div>
