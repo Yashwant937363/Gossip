@@ -1,6 +1,8 @@
-import { addFriend, getFriendUids } from "../repository/friend.repository.js";
+import { getFriendUids } from "../repository/friend.repository.js";
 import {
+  acceptFriendRequest,
   createFriendRequest,
+  deleteFriendRequestById,
   findFriendRequestBetween,
 } from "../repository/friend-request.repository.js";
 import { markDeliveredMessages } from "../repository/chat.repository.js";
@@ -167,16 +169,14 @@ export default function registerUserHandlers(
       throw new AlreadyFriendsError();
     }
     if (answer) {
-      friendReq.status = FriendRequestStatus.ACCEPTED;
-      await addFriend(fromuid, touid);
-      await friendReq.save();
+      await acceptFriendRequest(friendReq.id, fromuid, touid);
       const { settings, ...user } = socket.data.user;
       socket.to(fromuid).emit(ServertoClientEvents.SuccessMessage, {
         msg: "Request Accepted by " + socket.data.user.username,
         user: user,
       });
     } else {
-      await friendReq.deleteOne();
+      await deleteFriendRequestById(friendReq.id);
       socket
         .to(fromuid)
         .emit(
