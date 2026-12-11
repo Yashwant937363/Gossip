@@ -5,6 +5,7 @@ interface ENV {
   port: number;
   jwtSecret: string;
   dbUrl: string;
+  databaseUrl: string;
   logLevel: string;
   aiServerUrl: string;
   email: string;
@@ -34,6 +35,7 @@ export const env: ENV = {
   port: Number(process.env.PORT) || 5000,
   jwtSecret: process.env.JWT_SECRET || "",
   dbUrl: process.env.DATABASE || "",
+  databaseUrl: process.env.DATABASE_URL || "",
   logLevel: process.env.LOG_LEVEL || "debug",
   aiServerUrl: process.env.AIServerURL || "",
   email: process.env.Email || "",

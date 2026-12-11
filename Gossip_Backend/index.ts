@@ -127,7 +127,7 @@ process.on("uncaughtException", (error) => {
 
 async function startServer(): Promise<void> {
   try {
-    await connectDatabase(env.dbUrl);
+    await connectDatabase();
     httpServer.listen(env.port, () => {
       logger.info("Server running on PORT : " + env.port);
       if (env.mockAi || env.mockUpload) {

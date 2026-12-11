@@ -1,44 +1,32 @@
-import mongoose from "mongoose";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/prisma/client.js";
+import { env } from "./env.js";
 import { logger } from "./logger.js";
 
-export default async function connectDatabase(conStr: string): Promise<void> {
-  const db = mongoose.connection;
+const adapter = new PrismaPg({ connectionString: env.databaseUrl });
 
-  db.on("error", (err) => {
-    logger.error({ err }, "Database Connection Error");
-  });
+export const prisma = new PrismaClient({
+  adapter,
+  log:
+    env.logLevel === "debug"
+      ? [{ emit: "event", level: "query" }, "warn", "error"]
+      : ["error"],
+});
 
-  db.once("open", () => {
-    logger.info("Database Connected Successfully");
-  });
-
-  await mongoose.connect(conStr, {
-    monitorCommands: true,
-  });
-
-  const monitoredCommands = new Set([
-    "find",
-    "getMore",
-    "insert",
-    "update",
-    "delete",
-  ]);
-  mongoose.connection.getClient().on("commandSucceeded", (event) => {
-    if (monitoredCommands.has(event.commandName)) {
-      logger.info(
-        {
-          command: event.commandName,
-          durationMs: event.duration,
-          requestId: event.requestId,
-        },
-        "MongoDB command completed",
-      );
-    }
+if (env.logLevel === "debug") {
+  prisma.$on("query", (event) => {
+    logger.debug(
+      { durationMs: event.duration, query: event.query },
+      "Prisma query completed",
+    );
   });
 }
 
+export default async function connectDatabase(): Promise<void> {
+  await prisma.$connect();
+  logger.info("PostgreSQL (Prisma) Connected Successfully");
+}
+
 export async function disconnectDatabase(): Promise<void> {
-  if (mongoose.connection.readyState !== 0) {
-    await mongoose.connection.close();
-  }
+  await prisma.$disconnect();
 }

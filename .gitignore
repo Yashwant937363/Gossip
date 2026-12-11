@@ -12,6 +12,7 @@ node_modules/
 # Build & coverage
 dist/
 build/
+generated/
 coverage/
 logs/
 *.log

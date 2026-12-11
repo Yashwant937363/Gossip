@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MessageFormat {
+  text
+  image
+}
+
+enum FriendRequestStatus {
+  Pending
+  Accepted
+}
+
+enum SummarizationFormat {
+  paragraph
+  bullet
+  structured
+}
+
+model User {
+  uid       String   @id @db.VarChar(5)
+  username  String   @db.VarChar(100)
+  firstname String   @default("") @db.VarChar(100)
+  lastname  String   @default("") @db.VarChar(100)
+  email     String   @unique @db.VarChar(255)
+  profile   String   @default("") @db.Text
+  password  String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  settings         UserSettings?
+  sentChats        Chat[]          @relation("SentChats")
+  receivedChats    Chat[]          @relation("ReceivedChats")
+  friendsAsUser1   Friendship[]    @relation("FriendshipUser1")
+  friendsAsUser2   Friendship[]    @relation("FriendshipUser2")
+  sentRequests     FriendRequest[] @relation("SentFriendRequests")
+  receivedRequests FriendRequest[] @relation("ReceivedFriendRequests")
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                  String              @id @default(uuid()) @db.Uuid
+  userUid             String              @unique @map("user_uid") @db.VarChar(5)
+  translationLanguage String              @default("original") @map("translation_language") @db.VarChar(32)
+  alwaysTranslate     Boolean             @default(false) @map("always_translate")
+  summarizationFormat SummarizationFormat @default(paragraph) @map("summarization_format")
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userUid], references: [uid], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Chat {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  senderUid   String        @map("sender_uid") @db.VarChar(5)
+  receiverUid String        @map("receiver_uid") @db.VarChar(5)
+  text        String        @db.Text
+  seen        Boolean?
+  type        MessageFormat
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sender       User              @relation("SentChats", fields: [senderUid], references: [uid], onDelete: Cascade)
+  receiver     User              @relation("ReceivedChats", fields: [receiverUid], references: [uid], onDelete: Cascade)
+  translations ChatTranslation[]
+
+  @@index([senderUid, receiverUid, createdAt(sort: Desc)])
+  @@index([receiverUid, senderUid, createdAt(sort: Desc)])
+  @@map("chats")
+}
+
+model ChatTranslation {
+  id             String @id @default(uuid()) @db.Uuid
+  chatId         String @map("chat_id") @db.Uuid
+  language       String @db.VarChar(32)
+  translatedText String @map("translated_text") @db.Text
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, language])
+  @@map("chat_translations")
+}
+
+model FriendRequest {
+  id          String              @id @default(uuid()) @db.Uuid
+  senderUid   String              @map("sender_uid") @db.VarChar(5)
+  receiverUid String              @map("receiver_uid") @db.VarChar(5)
+  status      FriendRequestStatus @default(Pending)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sender   User @relation("SentFriendRequests", fields: [senderUid], references: [uid], onDelete: Cascade)
+  receiver User @relation("ReceivedFriendRequests", fields: [receiverUid], references: [uid], onDelete: Cascade)
+
+  @@unique([senderUid, receiverUid])
+  @@index([receiverUid, status])
+  @@map("friend_requests")
+}
+
+model Friendship {
+  id        String   @id @default(uuid()) @db.Uuid
+  user1Uid  String   @map("user1_uid") @db.VarChar(5)
+  user2Uid  String   @map("user2_uid") @db.VarChar(5)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user1 User @relation("FriendshipUser1", fields: [user1Uid], references: [uid], onDelete: Cascade)
+  user2 User @relation("FriendshipUser2", fields: [user2Uid], references: [uid], onDelete: Cascade)
+
+  @@unique([user1Uid, user2Uid])
+  @@index([user2Uid])
+  @@map("friendships")
+}
