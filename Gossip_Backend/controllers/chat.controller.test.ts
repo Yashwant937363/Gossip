@@ -31,7 +31,7 @@ describe("getFriends", () => {
 
     await getFriends(req, res, next);
 
-    expect(userRepo.findUserById).not.toHaveBeenCalled();
+    expect(userRepo.findUserByUid).not.toHaveBeenCalled();
     expect(chatRepo.getUserChatHistory).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith(200);
     expect(json).toHaveBeenCalledWith({
@@ -50,20 +50,16 @@ describe("getChats auto-translation", () => {
   });
 
   it("translates untranslated received text messages when alwaysTranslate is enabled and persists them", async () => {
-    vi.mocked(userRepo.findUserById).mockResolvedValue({
-      id: "mongo-u1",
-      uid: "u1000",
-      settings: {
-        translation: { language: "spanish", alwaysTranslate: true },
-        summarization: { format: "paragraph" },
-      },
-    } as any);
+    vi.mocked(userRepo.findUserSettingsByUid).mockResolvedValue({
+      translation: { language: "spanish", alwaysTranslate: true },
+      summarization: { format: "paragraph" },
+    });
 
     const mockChats = {
       u2000: {
         messages: [
           {
-            _id: { toString: () => "msg-1" },
+            id: "msg-1",
             senderUid: "u2000",
             receiverUid: "u1000",
             text: "Hello!",
@@ -71,7 +67,7 @@ describe("getChats auto-translation", () => {
             translatedText: [],
           },
           {
-            _id: { toString: () => "msg-2" },
+            id: "msg-2",
             senderUid: "u1000",
             receiverUid: "u2000",
             text: "Sent by me",
@@ -112,20 +108,16 @@ describe("getChats auto-translation", () => {
   });
 
   it("still returns chats if auto-translation fails", async () => {
-    vi.mocked(userRepo.findUserById).mockResolvedValue({
-      id: "mongo-u1",
-      uid: "u1000",
-      settings: {
-        translation: { language: "spanish", alwaysTranslate: true },
-        summarization: { format: "paragraph" },
-      },
-    } as any);
+    vi.mocked(userRepo.findUserSettingsByUid).mockResolvedValue({
+      translation: { language: "spanish", alwaysTranslate: true },
+      summarization: { format: "paragraph" },
+    });
 
     vi.mocked(chatRepo.getUserChatHistory).mockResolvedValue({
       u2000: {
         messages: [
           {
-            _id: { toString: () => "msg-1" },
+            id: "msg-1",
             senderUid: "u2000",
             receiverUid: "u1000",
             text: "Hello!",
@@ -176,19 +168,15 @@ describe("getOlderMessages", () => {
   });
 
   it("fetches paginated older messages with clamped limit and returns hasMore", async () => {
-    vi.mocked(userRepo.findUserById).mockResolvedValue({
-      id: "mongo-u1",
-      uid: "u1000",
-      settings: {
-        translation: { language: "original", alwaysTranslate: false },
-        summarization: { format: "paragraph" },
-      },
-    } as any);
+    vi.mocked(userRepo.findUserSettingsByUid).mockResolvedValue({
+      translation: { language: "original", alwaysTranslate: false },
+      summarization: { format: "paragraph" },
+    });
 
     const olderResult = {
       messages: [
         {
-          _id: { toString: () => "old-1" },
+          id: "old-1",
           senderUid: "u2000",
           receiverUid: "u1000",
           text: "Old message",

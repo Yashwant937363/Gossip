@@ -1,7 +1,7 @@
 import type { IChat, UserSettings } from "@gossip/shared";
 import type { Logger } from "pino";
 import { saveMessageTranslations } from "../repository/chat.repository.js";
-import { findUserById } from "../repository/user.repository.js";
+import { findUserSettingsByUid } from "../repository/user.repository.js";
 import { UsersStore } from "../store/sessionStore.js";
 import { translateMessages } from "./groq.service.js";
 
@@ -10,15 +10,14 @@ import { translateMessages } from "./groq.service.js";
  * falling back to MongoDB only if no active socket session is present.
  */
 export async function resolveUserSettings(
-  userId: string,
+  _userId: string,
   uid: string,
 ): Promise<Partial<UserSettings> | undefined> {
   const session = UsersStore.getUser(uid);
   if (session?.settings) {
     return session.settings;
   }
-  const user = await findUserById(userId);
-  return user.settings;
+  return await findUserSettingsByUid(uid);
 }
 
 /**
@@ -49,7 +48,7 @@ export async function autoTranslateMessagesIfNeeded(
         !(chat.translatedText || []).some((t) => t?.language === targetLanguage),
     )
     .map((chat) => ({
-      id: chat._id?.toString() || "",
+      id: chat.id || "",
       text: chat.text,
     }))
     .filter((item) => item.id !== "");
@@ -75,7 +74,7 @@ export async function autoTranslateMessagesIfNeeded(
     );
 
     for (const chat of messages) {
-      const chatId = chat._id?.toString();
+      const chatId = chat.id;
       const translatedText = chatId ? translationMap.get(chatId) : undefined;
       if (translatedText) {
         chat.translatedText = chat.translatedText || [];

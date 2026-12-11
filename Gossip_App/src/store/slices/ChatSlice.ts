@@ -146,7 +146,7 @@ const chatSlice = createSlice({
 
       for (const bucket of Object.values(state.chats)) {
         bucket.messages = bucket.messages.map((chat) => {
-          const chatId = chat._id?.toString();
+          const chatId = chat.id;
           const translatedText = chatId ? translationMap.get(chatId) : undefined;
           if (!translatedText) return chat;
 
@@ -169,7 +169,7 @@ const chatSlice = createSlice({
     ) => {
       const { id, translatedText, language } = action.payload;
       for (const bucket of Object.values(state.chats)) {
-        const idx = bucket.messages.findIndex((chat) => chat._id === id);
+        const idx = bucket.messages.findIndex((chat) => chat.id === id);
         if (idx === -1) continue;
 
         const chat = bucket.messages[idx];
@@ -231,10 +231,10 @@ const chatSlice = createSlice({
 
       const existing = state.chats[friendUid]?.messages ?? [];
       const existingIds = new Set(
-        existing.map((m) => m._id?.toString()).filter(Boolean),
+        existing.map((m) => m.id).filter(Boolean),
       );
       const uniqueOlder = messages.filter((m) => {
-        const id = m._id?.toString();
+        const id = m.id;
         return !id || !existingIds.has(id);
       });
 

@@ -1,18 +1,17 @@
-import mongoose from "mongoose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Chat from "../models/chat.model.js";
+import { prisma } from "../config/database.js";
 import { saveMessageTranslations } from "./chat.repository.js";
 
 describe("saveMessageTranslations ownership filter", () => {
-  const mockBulkWrite = vi.spyOn(Chat, "bulkWrite");
+  const mockExecuteRaw = vi.spyOn(prisma, "$executeRaw");
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockBulkWrite.mockResolvedValue({} as any);
+    mockExecuteRaw.mockResolvedValue(1);
   });
 
-  it("includes senderUid/receiverUid ownership condition in bulkWrite filters", async () => {
-    const msgId = new mongoose.Types.ObjectId().toString();
+  it("includes sender_uid/receiver_uid ownership condition in raw SQL upsert", async () => {
+    const msgId = "11111111-1111-4111-8111-111111111111";
 
     await saveMessageTranslations(
       "es",
@@ -20,11 +19,23 @@ describe("saveMessageTranslations ownership filter", () => {
       "userA",
     );
 
-    expect(mockBulkWrite).toHaveBeenCalledOnce();
-    const [ops] = mockBulkWrite.mock.calls[0];
-    expect((ops[0] as any).updateOne.filter).toEqual({
-      _id: new mongoose.Types.ObjectId(msgId),
-      $or: [{ senderUid: "userA" }, { receiverUid: "userA" }],
-    });
+    expect(mockExecuteRaw).toHaveBeenCalledOnce();
+    const call = mockExecuteRaw.mock.calls[0];
+    const sqlText = Array.isArray(call[0]) ? call[0].join("?") : String(call[0]);
+    expect(sqlText).toContain("ON CONFLICT (chat_id, language)");
+    expect(sqlText).toContain("c.sender_uid =");
+    expect(sqlText).toContain("c.receiver_uid =");
+    expect(call.slice(1)).toContain("es");
+    expect(call.slice(1)).toContain("userA");
+  });
+
+  it("skips database call when no valid UUIDs are provided", async () => {
+    await saveMessageTranslations(
+      "es",
+      [{ id: "not-a-uuid", translatedText: "hola" }],
+      "userA",
+    );
+
+    expect(mockExecuteRaw).not.toHaveBeenCalled();
   });
 });

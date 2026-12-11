@@ -155,7 +155,7 @@ export default function ChatContainer() {
 
     const isNewChat = prevOpenedChatRef.current !== openedchat.uid;
     const lastMessage = filteredChats[filteredChats.length - 1];
-    const lastMessageId = lastMessage?._id?.toString() || null;
+    const lastMessageId = lastMessage?.id || null;
     const hasNewBottomMessage =
       Boolean(lastMessageId) && lastMessageId !== prevLastMessageIdRef.current;
 
@@ -204,7 +204,7 @@ export default function ChatContainer() {
       );
 
       const inputTexts = neededTranslations.map((chat) => ({
-        id: chat._id?.toString() || "",
+        id: chat.id || "",
         text: chat.text,
       }));
 
@@ -332,7 +332,7 @@ export default function ChatContainer() {
             };
             const position = myPosition();
             return (
-              <React.Fragment key={item._id || index}>
+              <React.Fragment key={item.id || index}>
                 {shouldRenderDate && (
                   <ChatDate
                     date={currentDate}
@@ -352,7 +352,7 @@ export default function ChatContainer() {
                   />
                 ) : (
                   <ReceivedChat
-                    chatid={item._id}
+                    chatid={item.id}
                     message={item.text}
                     translatedMessage={translatedObj}
                     type={item.type}

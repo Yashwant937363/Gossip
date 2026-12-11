@@ -21,7 +21,7 @@ export const MessageFormat = {
 export type MessageType = (typeof MessageFormat)[keyof typeof MessageFormat];
 
 export interface IChat {
-  _id?: string;
+  id: string;
   senderUid: string;
   receiverUid: string;
   text: string;
