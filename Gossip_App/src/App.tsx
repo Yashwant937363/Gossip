@@ -12,7 +12,11 @@ import Settings from "./Components/Settings/Settings";
 import Profile from "./Components/Settings/Profile/Profile";
 import Themes from "./Components/Settings/Themes/Themes";
 import ImageEditor from "./Components/Chat/ImageEditor/ImageEditor";
-import { setThemeColor, setThemeMode } from "./store/slices/ThemeSlice";
+import {
+  resolveThemePreset,
+  setThemeColor,
+  setThemeMode,
+} from "./store/slices/ThemeSlice";
 import Cookies from "js-cookie";
 import { useSocket } from "./socket";
 import ChatBot from "./Components/ChatBot/ChatBot";
@@ -27,54 +31,57 @@ export default function App() {
   const themeColor = useSelector((state: RootState) => state.theme.themeColor);
   const themeMode = useSelector((state: RootState) => state.theme.themeMode);
   const colors = useSelector((state: RootState) => state.theme.colors);
+  const colorStyle = useSelector((state: RootState) => state.theme.colorStyle);
 
   useAuthHydration();
   useSocket();
 
   // Sync theme css variables
   useEffect(() => {
-    document.documentElement.style.setProperty("--theme-mode", themeMode);
-    document.documentElement.style.setProperty("--theme-color", themeColor);
-    document.documentElement.style.setProperty(
-      "--opposite-theme-mode",
-      themeMode === "white" ? "black" : "white",
+    const isLight = themeMode === "white";
+    const preset = resolveThemePreset(themeColor, colorStyle);
+    const activeAccent = isLight ? preset.lightColor : preset.darkColor;
+    const onAccent = isLight ? preset.onLightColor : preset.onDarkColor;
+    const root = document.documentElement.style;
+
+    root.setProperty("--theme-mode", themeMode);
+    root.setProperty("--theme-color", activeAccent);
+    root.setProperty("--on-theme-color", onAccent);
+    root.setProperty("--opposite-theme-mode", isLight ? "black" : "white");
+    root.setProperty(
+      "--sent-bubble-bg",
+      isLight
+        ? `color-mix(in srgb, ${activeAccent} 12%, #ffffff)`
+        : `color-mix(in srgb, ${activeAccent} 18%, #161920)`,
     );
+    root.setProperty(
+      "--sent-bubble-border",
+      isLight
+        ? `color-mix(in srgb, ${activeAccent} 32%, rgba(0, 0, 0, 0.08))`
+        : `color-mix(in srgb, ${activeAccent} 38%, rgba(255, 255, 255, 0.08))`,
+    );
+
     if (colors?.rgbAccent) {
-      document.documentElement.style.setProperty(
-        "--rgb-accent",
-        colors.rgbAccent,
-      );
+      root.setProperty("--rgb-accent", colors.rgbAccent);
     }
-    if (themeMode === "white") {
+    if (isLight) {
       document.documentElement.classList.remove("dark");
       if (colors?.rgbBackground) {
-        document.documentElement.style.setProperty(
-          "--rgb-background",
-          colors.rgbBackground,
-        );
+        root.setProperty("--rgb-background", colors.rgbBackground);
       }
       if (colors?.rgbText) {
-        document.documentElement.style.setProperty(
-          "--rgb-color",
-          colors.rgbText,
-        );
+        root.setProperty("--rgb-color", colors.rgbText);
       }
     } else {
       document.documentElement.classList.add("dark");
       if (colors?.rgbText) {
-        document.documentElement.style.setProperty(
-          "--rgb-background",
-          colors.rgbText,
-        );
+        root.setProperty("--rgb-background", colors.rgbText);
       }
       if (colors?.rgbBackground) {
-        document.documentElement.style.setProperty(
-          "--rgb-color",
-          colors.rgbBackground,
-        );
+        root.setProperty("--rgb-color", colors.rgbBackground);
       }
     }
-  }, [themeColor, themeMode, colors]);
+  }, [themeColor, themeMode, colors, colorStyle]);
 
   useEffect(() => {
     const savedThemeColor = Cookies.get("themeColor");

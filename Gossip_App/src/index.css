@@ -13,8 +13,11 @@
   --blackshadow: #000;
 
   --opposite-theme-mode: white;
-  --theme-color: aqua;
+  --theme-color: #22d3ee;
+  --on-theme-color: #061318;
   --theme-mode: black;
+  --sent-bubble-bg: color-mix(in srgb, var(--theme-color) 18%, #161920);
+  --sent-bubble-border: color-mix(in srgb, var(--theme-color) 38%, rgba(255, 255, 255, 0.08));
   --text-color: color-mix(in srgb, grey 23%, var(--opposite-theme-mode));
   --body-text-color: black;
   --background5: color-mix(in srgb, var(--opposite-theme-mode) 5%, var(--theme-mode));
