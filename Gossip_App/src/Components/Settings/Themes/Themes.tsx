@@ -88,7 +88,7 @@ export default function Themes() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {colorStyle.map((item) => {
               const isSelected = activePreset.id === item.id;
               const swatchColor = isLight ? item.lightColor : item.darkColor;
@@ -119,7 +119,7 @@ export default function Themes() {
                       <Check className="text-sm font-bold" aria-hidden="true" />
                     )}
                   </span>
-                  <span className="text-xs font-semibold text-oppositeThemeMode truncate">
+                  <span className="text-xs font-semibold text-oppositeThemeMode leading-snug">
                     {item.name}
                   </span>
                 </button>
