@@ -1,0 +1,21 @@
+# fly.toml app configuration file generated for gossip-g9zfdq on 2026-12-12T17:37:24Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'gossip-g9zfdq'
+primary_region = 'sin'
+
+[build]
+[http_service]
+  internal_port = 5000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1
