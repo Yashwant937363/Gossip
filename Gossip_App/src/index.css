@@ -45,3 +45,19 @@
   justify-content: center;
   align-items: center;
 }
+
+/* Override @emoji-mart Shadow DOM tokens so the picker uses clean neutral
+   surfaces instead of saturated theme tints from :root --rgb-background/--rgb-color */
+.gossip-emoji-picker em-emoji-picker {
+  --rgb-background: 255, 255, 255;
+  --rgb-input: 244, 245, 247;
+  --rgb-color: 24, 24, 27;
+  --border-radius: 14px;
+  --category-icon-size: 18px;
+}
+
+.dark .gossip-emoji-picker em-emoji-picker {
+  --rgb-background: 23, 26, 33;
+  --rgb-input: 32, 36, 46;
+  --rgb-color: 242, 244, 248;
+}

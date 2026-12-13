@@ -158,7 +158,7 @@ export default function ChatBot() {
       </div>
 
       {/* Message input bar */}
-      <div className="p-3 bg-bg10/90 border-t border-bg20 backdrop-blur-md">
+      <div className="relative z-20 p-3 bg-bg10/90 border-t border-bg20 backdrop-blur-md">
         <MessageBar submitMessage={submitMessage} />
       </div>
     </div>
