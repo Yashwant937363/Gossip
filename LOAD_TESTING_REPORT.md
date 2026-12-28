@@ -4,7 +4,7 @@
 **Deployment Infrastructure:** Render (`gossip-backend-nuqc.onrender.com`) & MongoDB Atlas (`Gossip` cluster) + Localhost Baseline  
 **Observability Stack:** Prometheus (`@prometheus-io/client`), Grafana, Grafana Cloud Loki (`pino-loki`), k6 (Docker `grafana/k6`)  
 **Author / Candidate:** Yashwant  
-**Test Date:** 28–29 November 2026
+**Test Date:** 28–30 November 2026
 
 ---
 
@@ -16,19 +16,14 @@ Unlike stateless CRUD REST APIs, Gossip operates across **two concurrent traffic
 1. **HTTP REST Plane** (`POST /api/auth/getuser`, `POST /api/chat/getFriends`, `GET /api/user/search`, `POST /api/chat/upload`, `/api/ai/*`).
 2. **Stateful WebSocket / Socket.IO Plane** (persistent connections, JWT handshake + session setup, `chat:sendmessage` with ACK, `chat:seenmessages`, real-time `alwaysTranslate`, and `settings:*`).
 
-### Key Baseline Achievements (50 Concurrent VUs — Post-Optimization Localhost + Local MongoDB):
-- **Reliability:** **100.00% success rate** across **705 HTTP requests** (`457/457` checks), **125 Socket.IO connections**, and **528 WebSocket message ACKs** (**0** server-side application errors).
-- **Client Latency (k6):**
-  - **HTTP Overall:** Avg = **101.27 ms**, Median ($p50$) = **33.19 ms**, $p90$ = **465.16 ms**, $p95$ = **562.07 ms** (down from `1.93 s` avg / `8.95 s` $p95$ at 20 VUs pre-optimization).
-  - **WebSocket Connect (`ws_connecting`):** Avg = **9.46 ms**, Median = **3.37 ms**, $p95$ = **32.88 ms**.
-  - **WebSocket Message ACK (`ws_ack_duration_ms`):** Avg = **28.64 ms**, Median = **14.00 ms**, $p95$ = **70.29 ms**.
-- **Server Execution (Prometheus):**
-  - **`POST /api/chat/getFriends`:** Avg = **30.63 ms**, Median ($p50$) = **23.32 ms**, $p95$ = **88.82 ms**.
-  - **`GET /api/chat/getChats`:** Avg = **102.07 ms**, Median ($p50$) = **68.53 ms**, $p95$ = **553.57 ms**.
-  - **`GET /api/chat/messages/:friendUid` (65% pagination rate):** Avg = **27.71 ms**, Median ($p50$) = **23.92 ms**, $p95$ = **61.00 ms**.
-  - **Socket Handshake & Setup (`socket_handshake_duration_seconds`):** Median ($p50$) = **18.47 ms**, $p95$ = **46.88 ms**, $p99$ = **84.38 ms**.
-  - **Socket Events (`chat:sendmessage`):** Median ($p50$) = **16.17 ms**, $p95$ = **56.96 ms**.
-  - **Process Health:** CPU = **12.07%**, RSS Memory = **214.36 MB**.
+### Key Baseline Achievements (Post-Optimization — Localhost & Render Production):
+- **Localhost + Local MongoDB (150 Concurrent VUs, 2-min):**
+  - **Throughput & Reliability:** **596 complete iterations**, **3,376 HTTP requests** (`99.76%` success, `8` localhost TCP resets on `getuser`), **588/588 Socket.IO connects (`100.00%`)**, and **2,404/2,404 WebSocket message ACKs (`100.00%`)**.
+  - **Client Latency (k6):** HTTP Avg = **204.77 ms**, Median ($p50$) = **77.16 ms**, $p95$ = **784.74 ms**, $p99$ = **1.06 s**; WS Connect $p50$ = **40.97 ms** ($p99$ = **863.6 ms**); WS ACK $p50$ = **39 ms** ($p99$ = **592.96 ms**).
+  - **Server Execution (Prometheus):** `getuser` $p50$ = **19.19 ms** ($p99$ = **178.12 ms**), `getFriends` $p50$ = **40.83 ms** ($p99$ = **242.07 ms**), `getChats` $p50$ = **85.53 ms** ($p99$ = **976.35 ms**), `getOlderMessages` $p50$ = **44.66 ms** ($p99$ = **266.25 ms**), Handshake $p50$ = **37.50 ms** ($p99$ = **245.14 ms**), `chat:sendmessage` $p50$ = **26.20 ms** ($p99$ = **767.83 ms**).
+- **Render Production (`gossip-backend-nuqc.onrender.com`, Post-Optimization):**
+  - **20 VUs:** **100.00% success** (`278` HTTP, `49` WS); HTTP $p95$ dropped **14x** (`10.52 s` $\rightarrow$ **750.26 ms**), `getFriends` dropped from `5,803 ms` avg to **15.38 ms avg (`8.31 ms` $p50$)**, and handshake $p50$ dropped **66x** (`1.25 s` $\rightarrow$ **18.77 ms**) at **2.26% CPU** / **119.94 MB RSS**.
+  - **150 VUs (2-min Production Ceiling):** **100.00% success** across **2,032 HTTP requests**, **376/376 WS connects**, and **1,322/1,322 WS ACKs** at **8.82% CPU** / **144.31 MB RSS** (`200 VUs` crossed the WS connect threshold at **90.00%**).
 
 ---
 
