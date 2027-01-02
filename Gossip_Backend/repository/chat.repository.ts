@@ -195,6 +195,41 @@ export async function getOlderChatsBetweenUsers(
   };
 }
 
+export async function findIncomingMessagesByIds(
+  receiverUid: string,
+  senderUid: string,
+  ids: string[],
+): Promise<IChat[]> {
+  const validIds = [...new Set(ids.filter((id) => id && UUID_REGEX.test(id)))];
+  if (validIds.length === 0) return [];
+
+  const docs = await prisma.chat.findMany({
+    where: {
+      id: { in: validIds },
+      receiverUid,
+      senderUid,
+      type: "text",
+    },
+    include: {
+      translations: {
+        select: { language: true, translatedText: true },
+      },
+    },
+  });
+
+  return docs.map((doc) => ({
+    id: doc.id,
+    senderUid: doc.senderUid,
+    receiverUid: doc.receiverUid,
+    text: doc.text,
+    seen: doc.seen as SeenChatType,
+    type: doc.type as MessageType,
+    translatedText: doc.translations,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  }));
+}
+
 export interface MessageTranslationUpdate {
   id: string;
   translatedText: string;

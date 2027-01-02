@@ -542,6 +542,15 @@ socket.emit("chat:seenmessages", {
 });
 ```
 
+#### 2b. Request Translations for Open Chat (`chat:requesttranslations`)
+Queues untranslated incoming text messages (max 50 IDs per request) when `alwaysTranslate` is enabled.
+```javascript
+socket.emit("chat:requesttranslations", {
+  friendUid: "x9y8z",
+  messageIds: ["uuid-1", "uuid-2"],
+});
+```
+
 #### 3. Send Friend Request (`user:sendchatrequest`)
 Sends a friend request to a target user UID.
 ```javascript
@@ -615,6 +624,21 @@ socket.on("chat:receivemessage", (chat) => {
   //     { language: string, translatedText: string }
   //   ],
   //   createdAt: string
+  // }
+});
+```
+
+#### 1b. Message Translations Ready (`chat:messagetranslated`)
+Fired asynchronously when the background translation worker finishes translating one or more incoming messages for a conversation.
+```javascript
+socket.on("chat:messagetranslated", (payload) => {
+  console.log("Translations ready:", payload);
+  // payload: {
+  //   friendUid: string,
+  //   language: string,
+  //   translations: [
+  //     { id: string, translatedText: string }
+  //   ]
   // }
 });
 ```

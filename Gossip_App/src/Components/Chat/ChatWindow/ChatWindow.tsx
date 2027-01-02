@@ -10,7 +10,11 @@ import { setSeenMessages } from "../../../store/slices/ChatSlice";
 import { Outlet, useNavigate, useParams } from "react-router-dom";
 import MessageBar from "./MessageBar";
 import ChatContainer from "./ChatContainer";
-import { seenMessages, sendMessage } from "../../../socket";
+import {
+  requestTranslations,
+  seenMessages,
+  sendMessage,
+} from "../../../socket";
 import {
   initializeVideoCall,
   setChannel,
@@ -27,6 +31,11 @@ export default function ChatWindow() {
   );
   const chats = useSelector((state: RootState) => state.chat.chats);
   const friends = useSelector((state: RootState) => state.chat.friends);
+  const translationSettings = useSelector(
+    (state: RootState) => state.user.settings?.translation,
+  );
+  const alwaysTranslate = translationSettings?.alwaysTranslate ?? false;
+  const targetLanguage = translationSettings?.language ?? "original";
   const navigate = useNavigate();
   const { uid } = useParams<{ uid: string }>();
 
@@ -90,6 +99,30 @@ export default function ChatWindow() {
       }
     }
   }, [chats, fromuid, uid, dispatch]);
+
+  useEffect(() => {
+    if (!fromuid || !uid || !alwaysTranslate || targetLanguage === "original") {
+      return;
+    }
+    const friendChats = chats[uid]?.messages ?? [];
+    const untranslatedIds = friendChats
+      .filter(
+        (m) =>
+          Boolean(m.id) &&
+          m.receiverUid === fromuid &&
+          m.senderUid === uid &&
+          m.type === "text" &&
+          !(m.translatedText || []).some((t) => t?.language === targetLanguage),
+      )
+      .map((m) => m.id as string);
+
+    if (untranslatedIds.length > 0) {
+      requestTranslations({ friendUid: uid, messageIds: untranslatedIds });
+    }
+    // Intentionally scoped to chat open / translation preference changes;
+    // new incoming messages are enqueued by the server on send.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, fromuid, alwaysTranslate, targetLanguage]);
 
   if (!openedchat) {
     return (

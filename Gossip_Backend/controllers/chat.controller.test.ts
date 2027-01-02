@@ -3,13 +3,21 @@ import { getChats, getFriends, getOlderMessages } from "./chat.controller.js";
 import * as userRepo from "../repository/user.repository.js";
 import * as friendRepo from "../repository/friend.repository.js";
 import * as chatRepo from "../repository/chat.repository.js";
-import * as groqService from "../services/groq.service.js";
+import * as translationWorker from "../services/translation-worker.service.js";
 import { UsersStore } from "../store/sessionStore.js";
+
+const mockEnqueue = vi.fn().mockReturnValue(1);
 
 vi.mock("../repository/user.repository.js");
 vi.mock("../repository/friend.repository.js");
 vi.mock("../repository/chat.repository.js");
-vi.mock("../services/groq.service.js");
+vi.mock("../services/translation-worker.service.js", () => ({
+  getTranslationWorker: vi.fn(() => ({
+    enqueue: mockEnqueue,
+    flushAll: vi.fn(),
+    getStats: vi.fn(),
+  })),
+}));
 
 describe("getFriends", () => {
   beforeEach(() => {
@@ -49,7 +57,7 @@ describe("getChats auto-translation", () => {
     UsersStore.clear();
   });
 
-  it("translates untranslated received text messages when alwaysTranslate is enabled and persists them", async () => {
+  it("returns chats immediately and enqueues untranslated received text messages when alwaysTranslate is enabled", async () => {
     vi.mocked(userRepo.findUserSettingsByUid).mockResolvedValue({
       translation: { language: "spanish", alwaysTranslate: true },
       summarization: { format: "paragraph" },
@@ -74,14 +82,18 @@ describe("getChats auto-translation", () => {
             type: "text",
             translatedText: [],
           },
+          {
+            id: "msg-3",
+            senderUid: "u2000",
+            receiverUid: "u1000",
+            text: "Already translated",
+            type: "text",
+            translatedText: [{ language: "spanish", translatedText: "Ya traducido" }],
+          },
         ],
       },
     };
     vi.mocked(chatRepo.getUserChatHistory).mockResolvedValue(mockChats as any);
-    vi.mocked(groqService.translateMessages).mockResolvedValue({
-      language: "spanish",
-      messages: [{ id: "msg-1", translatedText: "¡Hola!" }],
-    });
 
     const req = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } } as any;
     const json = vi.fn();
@@ -91,25 +103,25 @@ describe("getChats auto-translation", () => {
 
     await getChats(req, res, next);
 
-    expect(groqService.translateMessages).toHaveBeenCalledWith({
-      messages: [{ id: "msg-1", text: "Hello!" }],
-      to: "spanish",
-    });
-    expect(chatRepo.saveMessageTranslations).toHaveBeenCalledWith(
-      "spanish",
-      [{ id: "msg-1", translatedText: "¡Hola!" }],
-      "u1000",
-    );
-    expect(status).toHaveBeenCalledWith(200);
-    expect(mockChats.u2000.messages[0].translatedText).toEqual([
-      { language: "spanish", translatedText: "¡Hola!" },
+    expect(translationWorker.getTranslationWorker).toHaveBeenCalled();
+    expect(mockEnqueue).toHaveBeenCalledWith([
+      {
+        id: "msg-1",
+        text: "Hello!",
+        receiverUid: "u1000",
+        friendUid: "u2000",
+        language: "spanish",
+      },
     ]);
+    expect(chatRepo.saveMessageTranslations).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ chats: mockChats });
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("still returns chats if auto-translation fails", async () => {
+  it("does not enqueue translations when alwaysTranslate is disabled", async () => {
     vi.mocked(userRepo.findUserSettingsByUid).mockResolvedValue({
-      translation: { language: "spanish", alwaysTranslate: true },
+      translation: { language: "spanish", alwaysTranslate: false },
       summarization: { format: "paragraph" },
     });
 
@@ -127,9 +139,6 @@ describe("getChats auto-translation", () => {
         ],
       },
     } as any);
-    vi.mocked(groqService.translateMessages).mockRejectedValue(
-      new Error("Groq timeout"),
-    );
 
     const req = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } } as any;
     const json = vi.fn();
@@ -139,7 +148,7 @@ describe("getChats auto-translation", () => {
 
     await getChats(req, res, next);
 
-    expect(req.log.warn).toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
     expect(status).toHaveBeenCalledWith(200);
     expect(next).not.toHaveBeenCalled();
   });

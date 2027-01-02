@@ -4,6 +4,7 @@ import { saveMessageTranslations } from "../repository/chat.repository.js";
 import { findUserSettingsByUid } from "../repository/user.repository.js";
 import { UsersStore } from "../store/sessionStore.js";
 import { translateMessages } from "./groq.service.js";
+import { getTranslationWorker } from "./translation-worker.service.js";
 
 /**
  * Returns user settings from the in-memory socket session store when available,
@@ -18,6 +19,44 @@ export async function resolveUserSettings(
     return session.settings;
   }
   return await findUserSettingsByUid(uid);
+}
+
+/**
+ * Queues untranslated incoming text messages for background translation when
+ * `alwaysTranslate` is enabled. Non-blocking — returns the number of jobs queued.
+ */
+export function enqueueAutoTranslationsIfNeeded(
+  uid: string,
+  settings: Partial<UserSettings> | undefined,
+  messages: IChat[],
+): number {
+  const targetLanguage = settings?.translation?.language;
+  if (
+    !settings?.translation?.alwaysTranslate ||
+    !targetLanguage ||
+    targetLanguage === "original"
+  ) {
+    return 0;
+  }
+
+  const jobs = messages
+    .filter(
+      (chat) =>
+        Boolean(chat.id) &&
+        chat.receiverUid === uid &&
+        chat.type === "text" &&
+        !(chat.translatedText || []).some((t) => t?.language === targetLanguage),
+    )
+    .map((chat) => ({
+      id: chat.id as string,
+      text: chat.text,
+      receiverUid: uid,
+      friendUid: chat.senderUid,
+      language: targetLanguage,
+    }));
+
+  if (jobs.length === 0) return 0;
+  return getTranslationWorker().enqueue(jobs);
 }
 
 /**

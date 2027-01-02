@@ -4,13 +4,9 @@ import SendChat from "./SendChat/SendChat";
 import ReceivedChat from "./ReceiveChat/Received";
 import { useNavigate } from "react-router-dom";
 import ChatDate from "./ChatDate";
-import {
-  fetchOlderMessages,
-  setMultipleTranslatedMessages,
-} from "../../../store/slices/ChatSlice";
+import { fetchOlderMessages } from "../../../store/slices/ChatSlice";
 import { RootState, AppDispatch } from "../../../store/store";
 import { ChevronDown } from "react-bootstrap-icons";
-import { apiTranslate } from "../../../api/client";
 
 function pickAdaptiveLimit(velocityPxPerSec: number): number {
   if (velocityPxPerSec >= 700) return 50;
@@ -39,9 +35,6 @@ export default function ChatContainer() {
   );
   const userTranslateLanguage = useSelector(
     (state: RootState) => state.user.settings.translation.language,
-  );
-  const alwaysTranslate = useSelector(
-    (state: RootState) => state.user.settings.translation.alwaysTranslate,
   );
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -186,51 +179,7 @@ export default function ChatContainer() {
 
     prevOpenedChatRef.current = openedchat.uid;
     prevLastMessageIdRef.current = lastMessageId;
-
-    // If always translate is on, call backend POST /api/ai/translate
-    if (
-      alwaysTranslate &&
-      userTranslateLanguage &&
-      userTranslateLanguage !== "original"
-    ) {
-      const neededTranslations = filteredChats.filter(
-        (chat) =>
-          chat.receiverUid === fromuid &&
-          chat.type === "text" &&
-          (!chat.translatedText ||
-            !chat.translatedText.some(
-              (t) => t?.language === userTranslateLanguage,
-            )),
-      );
-
-      const inputTexts = neededTranslations.map((chat) => ({
-        id: chat.id || "",
-        text: chat.text,
-      }));
-
-      if (inputTexts.length > 0) {
-        apiTranslate({
-          messages: inputTexts,
-          to: userTranslateLanguage,
-        })
-          .then((res) => {
-            if (res?.messages) {
-              dispatch(setMultipleTranslatedMessages(res));
-            }
-          })
-          .catch((err) => {
-            console.error("Multi-message translation failed:", err);
-          });
-      }
-    }
-  }, [
-    chats,
-    openedchat,
-    alwaysTranslate,
-    userTranslateLanguage,
-    fromuid,
-    dispatch,
-  ]);
+  }, [chats, openedchat, fromuid]);
 
   const isSameDate = (d1: Date, d2: Date) =>
     d1.getFullYear() === d2.getFullYear() &&

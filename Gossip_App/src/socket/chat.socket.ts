@@ -2,9 +2,14 @@ import type { Dispatch } from "@reduxjs/toolkit";
 import {
   ClientToServerEvents,
   type IChat,
+  type MessageTranslatedPayload,
   ServertoClientEvents,
 } from "@gossip/shared";
-import { addChat, setSeenMessages } from "../store/slices/ChatSlice";
+import {
+  addChat,
+  applyMessageTranslations,
+  setSeenMessages,
+} from "../store/slices/ChatSlice";
 import type { AppDispatch } from "../store/store";
 import { type AppSocket, socket } from "./client";
 
@@ -41,6 +46,20 @@ export function seenMessages({ fromuid }: { fromuid: string }): void {
   socket.emit(ClientToServerEvents.SeenMessages, { fromuid });
 }
 
+export function requestTranslations({
+  friendUid,
+  messageIds,
+}: {
+  friendUid: string;
+  messageIds: string[];
+}): void {
+  if (!friendUid || messageIds.length === 0) return;
+  socket.emit(ClientToServerEvents.RequestTranslations, {
+    friendUid,
+    messageIds,
+  });
+}
+
 export function registerChatListeners(
   appSocket: AppSocket,
   dispatch: AppDispatch,
@@ -53,11 +72,17 @@ export function registerChatListeners(
     dispatch(setSeenMessages(uid));
   };
 
+  const onMessageTranslated = (payload: MessageTranslatedPayload) => {
+    dispatch(applyMessageTranslations(payload));
+  };
+
   appSocket.on(ServertoClientEvents.ReceiveMessage, onReceiveMessage);
   appSocket.on(ServertoClientEvents.SeenMessages, onSeenMessages);
+  appSocket.on(ServertoClientEvents.MessageTranslated, onMessageTranslated);
 
   return () => {
     appSocket.off(ServertoClientEvents.ReceiveMessage, onReceiveMessage);
     appSocket.off(ServertoClientEvents.SeenMessages, onSeenMessages);
+    appSocket.off(ServertoClientEvents.MessageTranslated, onMessageTranslated);
   };
 }

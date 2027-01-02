@@ -18,7 +18,7 @@ import {
   getUserChatHistory,
 } from "../repository/chat.repository.js";
 import {
-  autoTranslateMessagesIfNeeded,
+  enqueueAutoTranslationsIfNeeded,
   resolveUserSettings,
 } from "../services/chat-translation.service.js";
 import { JWTPayload } from "../types/auth.types.js";
@@ -116,7 +116,7 @@ export const getChats = async (
       () => resolveUserSettings(res.locals.id, uid),
       req,
     );
-    await autoTranslateMessagesIfNeeded(uid, settings, allChats, req.log);
+    enqueueAutoTranslationsIfNeeded(uid, settings, allChats);
 
     req.log.info({ id: res.locals.id }, "Chats Fetch Successful");
     res.status(200).json({ chats });
@@ -163,12 +163,7 @@ export const getOlderMessages = async (
       () => resolveUserSettings(res.locals.id, uid),
       req,
     );
-    await autoTranslateMessagesIfNeeded(
-      uid,
-      settings,
-      result.messages,
-      req.log,
-    );
+    enqueueAutoTranslationsIfNeeded(uid, settings, result.messages);
 
     req.log.info({ id: res.locals.id, friendUid }, "Older Messages Fetch Successful");
     return res.status(200).json(result);

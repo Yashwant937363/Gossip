@@ -54,9 +54,21 @@ export interface SeenMessagesPayload {
   fromuid: string;
 }
 
+export interface RequestTranslationsPayload {
+  friendUid: string;
+  messageIds: string[];
+}
+
+export interface MessageTranslatedPayload {
+  friendUid: string;
+  language: string;
+  translations: Array<{ id: string; translatedText: string }>;
+}
+
 export enum ServertoClientEvents {
   ReceiveMessage = "chat:receivemessage",
   SeenMessages = "chat:seenmessages",
+  MessageTranslated = "chat:messagetranslated",
   FriendOnline = "user:friendonline",
   FriendOffline = "user:friendoffline",
   RequestFromUser = "user:requestfromuser",
@@ -72,6 +84,9 @@ export interface ServerToClientEventsTypes {
   // Chat events
   [ServertoClientEvents.ReceiveMessage]: (chat: any) => void;
   [ServertoClientEvents.SeenMessages]: (data: { uid: string }) => void;
+  [ServertoClientEvents.MessageTranslated]: (
+    data: MessageTranslatedPayload,
+  ) => void;
 
   // Presence events
   [ServertoClientEvents.FriendOnline]: (data: { uid: string }) => void;
@@ -101,6 +116,7 @@ export type ServerHandler<E extends keyof ServerToClientEventsTypes> =
 export enum ClientToServerEvents {
   SendMessage = "chat:sendmessage",
   SeenMessages = "chat:seenmessages",
+  RequestTranslations = "chat:requesttranslations",
   SendChatRequest = "user:sendchatrequest",
   RequestAnswer = "user:requestanswer",
   VideoCallOutgoing = "call:videocalloutgoing",
@@ -119,6 +135,9 @@ export interface ClientToServerEventsTypes {
     ack: (response: SocketResponse<IChat>) => void,
   ) => void;
   [ClientToServerEvents.SeenMessages]: (payload: SeenMessagesPayload) => void;
+  [ClientToServerEvents.RequestTranslations]: (
+    payload: RequestTranslationsPayload,
+  ) => void;
 
   // Friend & User events
   [ClientToServerEvents.SendChatRequest]: (

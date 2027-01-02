@@ -15,6 +15,7 @@ interface ENV {
   cloudinaryApiKey: string;
   cloudinaryApiSecret: string;
   groqApiKey: string;
+  groqApiKeys: string;
   groqDefaultModel: string;
   groqVisionModel: string;
   lokiUrl: string;
@@ -52,6 +53,7 @@ export const env: ENV = {
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || "",
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || "",
   groqApiKey: process.env.GROQ_API_KEY || "",
+  groqApiKeys: process.env.GROQ_API_KEYS || process.env.GROQ_API_KEY || "",
   groqDefaultModel: process.env.GROQ_DEFAULT_MODEL || "openai/gpt-oss-120b",
   groqVisionModel: process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b",
   lokiUrl: process.env.LOKI_URL || "",

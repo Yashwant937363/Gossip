@@ -4,5 +4,5 @@ export default defineConfig({
   entry: ["index.ts"],
   format: ["esm"],
   clean: true,
-  noExternal: ["@gossip/shared"],
+  noExternal: ["@gossip/shared", "@gossip/groq-pool"],
 });

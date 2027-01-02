@@ -19,8 +19,10 @@ import type {
 } from "./types/socket.types.js";
 import {
   ClientToServerEventsTypes,
+  ServertoClientEvents,
   ServerToClientEventsTypes,
 } from "@gossip/shared";
+import { setTranslationEmitHandler } from "./services/translation-worker.service.js";
 import { logger } from "./config/logger.js";
 import { recordAppError } from "./metrics/registry.js";
 import {
@@ -46,6 +48,11 @@ const io: TypedServer = new Server<
 
 // Socket Handshake Authentication Middleware
 io.use(authSocket);
+
+// Route completed background translations over the existing Socket.io rooms.
+setTranslationEmitHandler((receiverUid, payload) => {
+  io.to(receiverUid).emit(ServertoClientEvents.MessageTranslated, payload);
+});
 
 const onConnection = async (socket: TypedSocket) => {
   recordSocketConnect();

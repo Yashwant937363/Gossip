@@ -8,6 +8,7 @@ import {
   GetFriendsResponse,
   GetOlderChatsResponse,
   IChat,
+  MessageTranslatedPayload,
 } from "@gossip/shared";
 import { notify } from "../../utils/notify";
 import { getApiErrorMessage } from "../../api/api-error";
@@ -159,6 +160,34 @@ const chatSlice = createSlice({
         });
       }
     },
+    applyMessageTranslations: (
+      state,
+      action: PayloadAction<MessageTranslatedPayload>,
+    ) => {
+      const { friendUid, language, translations } = action.payload;
+      const bucket = state.chats[friendUid];
+      if (!bucket || translations.length === 0) return;
+
+      const translationMap = new Map(
+        translations.map((t) => [t.id, t.translatedText]),
+      );
+
+      bucket.messages = bucket.messages.map((chat) => {
+        const translatedText = chat.id
+          ? translationMap.get(chat.id)
+          : undefined;
+        if (!translatedText) return chat;
+
+        const existingList = chat.translatedText || [];
+        return {
+          ...chat,
+          translatedText: [
+            ...existingList.filter((t) => t && t.language !== language),
+            { language, translatedText },
+          ],
+        };
+      });
+    },
     setSingleTranslatedMessage: (
       state,
       action: PayloadAction<{
@@ -257,6 +286,7 @@ export const {
   setReceivedMessages,
   clearChat,
   setMultipleTranslatedMessages,
+  applyMessageTranslations,
   setSingleTranslatedMessage,
 } = chatSlice.actions;
 

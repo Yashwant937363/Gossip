@@ -4,7 +4,12 @@ export {
   disconnectSocket,
   socket,
 } from "./client";
-export { registerChatListeners, seenMessages, sendMessage } from "./chat.socket";
+export {
+  registerChatListeners,
+  requestTranslations,
+  seenMessages,
+  sendMessage,
+} from "./chat.socket";
 export {
   registerUserListeners,
   requestAnswer,
