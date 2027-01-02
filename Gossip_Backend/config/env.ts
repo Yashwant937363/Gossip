@@ -6,6 +6,7 @@ interface ENV {
   jwtSecret: string;
   dbUrl: string;
   databaseUrl: string;
+  dbPoolMax: number;
   logLevel: string;
   aiServerUrl: string;
   email: string;
@@ -31,11 +32,18 @@ function parseLatencyMs(raw: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export const env: ENV = {
   port: Number(process.env.PORT) || 5000,
   jwtSecret: process.env.JWT_SECRET || "",
   dbUrl: process.env.DATABASE || "",
   databaseUrl: process.env.DATABASE_URL || "",
+  dbPoolMax: parsePositiveInt(process.env.DB_POOL_MAX, 10),
   logLevel: process.env.LOG_LEVEL || "debug",
   aiServerUrl: process.env.AIServerURL || "",
   email: process.env.Email || "",

@@ -1,5 +1,6 @@
 import { FriendRequestStatus } from "@gossip/shared";
 import { prisma } from "../config/database.js";
+import { gossipCache } from "../store/cache.js";
 import { canonicalPair } from "./friend.repository.js";
 
 export async function findFriendRequestBetween(uidA: string, uidB: string) {
@@ -42,7 +43,7 @@ export async function acceptFriendRequest(
   receiverUid: string,
 ) {
   const [user1Uid, user2Uid] = canonicalPair(senderUid, receiverUid);
-  return await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const updatedRequest = await tx.friendRequest.update({
       where: { id: requestId },
       data: { status: FriendRequestStatus.ACCEPTED },
@@ -52,6 +53,9 @@ export async function acceptFriendRequest(
     });
     return { updatedRequest, friendship };
   });
+  gossipCache.delete("friends", senderUid);
+  gossipCache.delete("friends", receiverUid);
+  return result;
 }
 
 export async function deleteFriendRequestById(requestId: string) {

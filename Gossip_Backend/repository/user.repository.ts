@@ -2,6 +2,7 @@ import type { SummarizationFormat, UserSettings } from "@gossip/shared";
 import { prisma } from "../config/database.js";
 import type { UserSettingsModel } from "../generated/prisma/models.js";
 import { UserNotFoundError } from "../errors/index.js";
+import { gossipCache, type CachedUser } from "../store/cache.js";
 
 function toSharedUserSettings(
   settings: UserSettingsModel | null | undefined,
@@ -17,19 +18,51 @@ function toSharedUserSettings(
   };
 }
 
-export async function findUserByUid(uid: string) {
+function toCachedUser(user: {
+  uid: string;
+  username: string;
+  firstname: string;
+  lastname: string;
+  email: string;
+  profile: string;
+  settings: UserSettingsModel | null | undefined;
+}): CachedUser {
+  return {
+    uid: user.uid,
+    username: user.username,
+    firstname: user.firstname,
+    lastname: user.lastname,
+    email: user.email,
+    profile: user.profile,
+    settings: toSharedUserSettings(user.settings),
+  };
+}
+
+function updateCachedSettings(uid: string, settings: UserSettings): void {
+  const cached = gossipCache.get("user", uid);
+  if (cached) {
+    gossipCache.set("user", uid, { ...cached, settings });
+  }
+}
+
+export async function findUserByUid(uid: string): Promise<CachedUser> {
+  const cached = gossipCache.get("user", uid);
+  if (cached) return cached;
+
   const user = await prisma.user.findUnique({
     where: { uid },
     include: { settings: true },
   });
   if (!user) throw new UserNotFoundError();
-  return {
-    ...user,
-    settings: toSharedUserSettings(user.settings),
-  };
+  const cachedUser = toCachedUser(user);
+  gossipCache.set("user", uid, cachedUser);
+  return cachedUser;
 }
 
 export async function findUserSettingsByUid(uid: string): Promise<UserSettings> {
+  const cached = gossipCache.get("user", uid);
+  if (cached) return cached.settings;
+
   const settings = await prisma.userSettings.findUnique({
     where: { userUid: uid },
   });
@@ -59,10 +92,30 @@ export async function emailExists(email: string): Promise<boolean> {
 
 export async function findUsersByUids(uids: string[]) {
   if (uids.length === 0) return [];
-  return await prisma.user.findMany({
-    where: { uid: { in: uids } },
+
+  const results: Array<{ uid: string; profile: string; username: string }> = [];
+  const missingUids: string[] = [];
+
+  for (const uid of uids) {
+    const cached = gossipCache.get("user", uid);
+    if (cached) {
+      results.push({
+        uid: cached.uid,
+        profile: cached.profile,
+        username: cached.username,
+      });
+    } else {
+      missingUids.push(uid);
+    }
+  }
+
+  if (missingUids.length === 0) return results;
+
+  const dbUsers = await prisma.user.findMany({
+    where: { uid: { in: missingUids } },
     select: { uid: true, profile: true, username: true },
   });
+  return [...results, ...dbUsers];
 }
 
 export interface CreateUserInput {
@@ -99,9 +152,11 @@ export async function createUser(userData: CreateUserInput) {
     },
     include: { settings: true },
   });
+  const cachedUser = toCachedUser(user);
+  gossipCache.set("user", user.uid, cachedUser);
   return {
     ...user,
-    settings: toSharedUserSettings(user.settings),
+    settings: cachedUser.settings,
   };
 }
 
@@ -132,7 +187,9 @@ export async function updateTranslationLanguage(
     where: { userUid: uid },
     data: { translationLanguage: language },
   });
-  return toSharedUserSettings(updated);
+  const result = toSharedUserSettings(updated);
+  updateCachedSettings(uid, result);
+  return result;
 }
 
 export async function updateAlwaysTranslate(
@@ -143,7 +200,9 @@ export async function updateAlwaysTranslate(
     where: { userUid: uid },
     data: { alwaysTranslate },
   });
-  return toSharedUserSettings(updated);
+  const result = toSharedUserSettings(updated);
+  updateCachedSettings(uid, result);
+  return result;
 }
 
 export async function updateSummarizationFormat(
@@ -154,5 +213,7 @@ export async function updateSummarizationFormat(
     where: { userUid: uid },
     data: { summarizationFormat: format },
   });
-  return toSharedUserSettings(updated);
+  const result = toSharedUserSettings(updated);
+  updateCachedSettings(uid, result);
+  return result;
 }
