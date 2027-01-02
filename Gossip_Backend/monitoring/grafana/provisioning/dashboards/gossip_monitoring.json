@@ -344,7 +344,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 6,
         "x": 0,
         "y": 14
       },
@@ -372,8 +372,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 8,
+        "w": 6,
+        "x": 6,
         "y": 14
       },
       "id": 5,
@@ -400,8 +400,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
+        "w": 6,
+        "x": 12,
         "y": 14
       },
       "id": 6,
@@ -417,6 +417,53 @@
           "datasource": "Prometheus",
           "expr": "sum(socket_active_events{job=\"gossip-backend\"})",
           "legendFormat": "In-Flight Socket Events"
+        }
+      ]
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 20,
+            "lineWidth": 2
+          },
+          "unit": "reqps"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 14
+      },
+      "id": 26,
+      "title": "Total Throughput (Normal + AI + Socket.io / sec)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "(sum(rate(http_requests_total{job=\"gossip-backend\", type=\"normal\"}[1m])) or vector(0)) + (sum(rate(ai_requests_total{job=\"gossip-backend\"}[1m])) or vector(0)) + (sum(rate(socket_events_total{job=\"gossip-backend\"}[1m])) or vector(0))",
+          "legendFormat": "Total (ops/s)",
+          "refId": "A"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(http_requests_total{job=\"gossip-backend\", type=\"normal\"}[1m])) or vector(0)",
+          "legendFormat": "Normal HTTP (req/s)",
+          "refId": "B"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(ai_requests_total{job=\"gossip-backend\"}[1m])) or vector(0)",
+          "legendFormat": "AI HTTP (req/s)",
+          "refId": "C"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(socket_events_total{job=\"gossip-backend\"}[1m])) or vector(0)",
+          "legendFormat": "Socket.io Events (ev/s)",
+          "refId": "D"
         }
       ]
     },
@@ -523,6 +570,12 @@
           "datasource": "Prometheus",
           "expr": "sum(rate(http_requests_total{job=\"gossip-backend\", type=\"normal\"}[1m])) by (route, method)",
           "legendFormat": "{{method}} {{route}}"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(http_requests_total{job=\"gossip-backend\", type=\"normal\"}[1m]))",
+          "legendFormat": "TOTAL (req/s)",
+          "refId": "B"
         }
       ]
     },
@@ -677,6 +730,12 @@
           "datasource": "Prometheus",
           "expr": "sum(rate(ai_requests_total{job=\"gossip-backend\"}[1m])) by (route, method)",
           "legendFormat": "{{method}} {{route}}"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(ai_requests_total{job=\"gossip-backend\"}[1m]))",
+          "legendFormat": "TOTAL (req/s)",
+          "refId": "B"
         }
       ]
     },
@@ -957,6 +1016,12 @@
           "datasource": "Prometheus",
           "expr": "sum(rate(socket_events_total{job=\"gossip-backend\"}[1m])) by (event)",
           "legendFormat": "{{event}}"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(socket_events_total{job=\"gossip-backend\"}[1m]))",
+          "legendFormat": "TOTAL (ev/s)",
+          "refId": "B"
         }
       ]
     },
