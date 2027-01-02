@@ -7,6 +7,8 @@ export {
   IMAGE_TOKEN_OVERHEAD,
 } from "./defaults.js";
 export { GroqPoolExhaustedError } from "./errors.js";
+export { createGroqPool, createGroqPoolFromEnv } from "./pool.js";
+export type { GroqPool } from "./pool.js";
 export {
   estimateRequestTokens,
   maskApiKey,
